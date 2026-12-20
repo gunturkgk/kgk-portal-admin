@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#17345c">
+<title>Portal Bisnis KGK</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./portal.css?v=1.7.18">
+</head>
+<body>
+<header class="atas">
+  <button type="button" class="ikon-tombol polos" id="tombolMenu" aria-label="Buka/tutup menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <span class="logo" id="logoPortal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13M10 10h4M12 8v4"/></svg></span>
+  <div class="merek"><b data-nama-portal>Portal Bisnis</b><small data-sub-portal>KGK Production</small></div>
+  <div class="spasi"></div>
+  <div class="jam" role="timer" aria-label="Waktu WIB"><span class="jam-ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><span class="jam-salin"><span class="jam-baris"><b id="jamAngka">--.--.--</b><span class="wib">WIB</span></span><small id="jamTanggal"></small></span></div>
+  <div class="tombol-atas" id="tombolAtas" hidden>
+    <div class="area-cari"><button type="button" class="ikon-tombol kotak" id="tombolCari" aria-label="Cari" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
+      <section class="panel-atas" id="panelCari" hidden><input type="search" id="isianCari" placeholder="Cari klinik atau menu…" autocomplete="off"><div id="hasilCari" class="hasil-cari"></div></section></div>
+    <div class="area-notif"><button type="button" class="ikon-tombol kotak" id="tombolNotif" aria-label="Notifikasi" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="lencana-notif" id="lencanaNotif" hidden></span></button>
+      <section class="panel-atas" id="panelNotif" hidden><div class="panel-kepala"><b>Notifikasi</b><button type="button" class="pil-garis" id="tombolMuat">Segarkan</button></div><div id="daftarNotif" class="daftar-notif"></div></section></div>
+    <div class="akun" id="akun"><button type="button" class="akun-chip" id="tombolAkun" aria-haspopup="true" aria-expanded="false"><span class="avatar" id="akunInisial">A</span><span class="akun-teks"><b id="akunNama">Admin</b><small id="akunPeran">Pemilik</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <section class="panel-atas menu-akun" id="menuAkun" hidden><b id="menuAkunNama">Admin</b><p id="menuAkunInfo"></p>
+        <a class="menu-akun-btn" href="#tim"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>Akun &amp; Sandi Saya</a>
+        <a class="menu-akun-btn" href="#pengaturan" id="menuAkunAtur"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Pengaturan Portal</a>
+        <button type="button" class="menu-akun-keluar" id="tombolKeluar">Keluar</button></section></div>
+  </div>
+</header>
+<div class="badan">
+  <nav class="samping" id="menu" aria-label="Menu utama"></nav>
+  <main id="isi" tabindex="-1"><div class="memuat">Memuat…</div></main>
+</div>
+<nav class="bawah" id="menuBawah" aria-label="Menu utama"></nav>
+<div class="laci" id="laci" aria-hidden="true"><div class="laci-panel" role="dialog" aria-label="Semua menu" id="laciIsi"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="./vendor/supabase.js"></script>
+<script type="module" src="./app.js?v=1.7.21"></script>
+</body>
+</html>
