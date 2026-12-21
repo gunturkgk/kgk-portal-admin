@@ -753,3 +753,9 @@ dialog.tanya .baris-tombol{padding:12px 20px 18px;justify-content:flex-end}
 [data-panel-rilis] .rilis-grid{margin-top:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .tab-pesan .lencana.kuning{background:var(--kuning);color:#fff}.tab-pesan .lencana.merah{background:var(--merah);color:#fff}
 @media (max-width:1023px){[data-panel-rilis] .rilis-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* V1.7.25: alamat pendek klinik */
+.form-alamat{display:flex;flex-direction:column;gap:10px}
+.awalan-isian{display:flex;align-items:stretch;border:1px solid var(--garis);border-radius:12px;overflow:hidden;background:#fff;margin-top:6px}
+.awalan-isian span{display:flex;align-items:center;padding:0 10px;background:#eef3f9;color:var(--redup);font-size:13px;white-space:nowrap;border-right:1px solid var(--garis)}
+.awalan-isian input{flex:1;min-width:0;border:0!important;border-radius:0!important;margin:0!important;box-shadow:none!important}
