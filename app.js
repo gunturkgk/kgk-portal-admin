@@ -364,10 +364,16 @@ async function halDetail(id) {
   const tombol = `${k.whatsapp ? `<a class="btn btn-kaca" target="_blank" rel="noopener" href="https://wa.me/${esc(k.whatsapp)}">${ik('wa')}WhatsApp</a>` : ''}${bantuan ? `<a class="btn btn-putih" href="#bantuan">${ik('perisai')}Masuk sebagai Super Admin</a>` : ''}`;
   const lokasi = `<div class="isi-kartu"><div class="data-grid"><span>Alamat aktivasi</span><b>${esc(k.alamat || k.kota || '—')}</b><span>Dibuka dari</span><b style="color:${k.buka_luar_kota_7h ? 'var(--merah)' : 'inherit'}">${esc(k.kota_buka_terakhir || '—')}${k.buka_luar_kota_7h ? ` · ${k.buka_luar_kota_7h} kali minggu ini` : ''}</b></div><p style="font-size:12px;color:var(--redup);margin:12px 0 0;display:flex;gap:8px">${ik('peringatan')}Perkiraan dari alamat internet bisa meleset satu kota. Pakai sebagai tanda waspada, lalu tanyakan ke Pemilik.</p></div>`;
   const data = `<div class="isi-kartu"><div class="data-grid"><span>ID instalasi</span><b>${esc(k.instalasi_id || 'Belum aktif')}</b><span>Pemilik</span><b>${esc(k.nama_pemilik)}</b><span>Database (Sheets)</span><b style="color:${k.db_sel_persen >= 80 ? 'var(--merah)' : 'inherit'}">${k.db_sel_persen != null ? String(k.db_sel_persen).replace('.', ',') + '% dari 10 juta sel' + (k.db_sheet ? ' · ' + k.db_sheet + ' sheet' : '') + (k.db_file_mb != null ? ' · ' + mb(k.db_file_mb) : '') : '—'}</b><span>Kuota email</span><b>${k.email_sisa ?? '—'} sisa hari ini</b><span>Google Drive</span><b>${mb(k.drive_terpakai_mb)} dari ${mb(k.drive_kuota_mb)}</b><span>WhatsApp</span><b>${k.wa_sisa != null ? k.wa_sisa.toLocaleString('id-ID') + ' kuota' : '—'}${k.wa_aktif_sampai ? ' · aktif s.d. ' + tgl(k.wa_aktif_sampai) : ''}</b><span>Trigger</span><b style="color:${k.trigger_total && k.trigger_jalan < k.trigger_total ? 'var(--merah)' : 'var(--hijau)'}">${k.trigger_total ? k.trigger_jalan + ' dari ' + k.trigger_total + ' jalan' : '—'}</b></div></div>`;
+  // V1.7.25: alamat pendek kgkproduction.my.id/<nama> (dialihkan ke alamat aplikasi klinik).
+  const ap = k.alamat_pendek || '', apUrl = ap ? 'https://kgkproduction.my.id/' + ap : '';
+  const alamat = `<form class="isi-kartu form-alamat" id="formAlamat" data-klinik="${esc(k.id)}"><div class="data-grid"><span>Alamat aplikasi</span><b style="overflow-wrap:anywhere">${k.app_url ? `<a href="${esc(k.app_url)}" target="_blank" rel="noopener">${esc(k.app_url)}</a>` : 'Belum dilaporkan aplikasi'}</b><span>Alamat pendek</span><b>${ap ? `<a href="${esc(apUrl)}" target="_blank" rel="noopener">kgkproduction.my.id/${esc(ap)}</a>` : 'Belum dibuat'}</b></div>
+      <label class="isian">Nama alamat pendek<div class="awalan-isian"><span>kgkproduction.my.id/</span><input name="slug" maxlength="40" spellcheck="false" autocomplete="off" placeholder="nama-klinik" value="${esc(ap)}"></div></label>
+      <small class="redup">Huruf kecil, angka, tanda minus. Kosongkan lalu simpan untuk menghapus. Pemilik klinik juga bisa mengaturnya sendiri di aplikasi (Lisensi &amp; Bantuan KGK).</small>
+      <div class="baris-tombol"><button type="submit" class="btn btn-utama">${ik('centang')}Simpan</button>${ap ? `<button type="button" class="btn btn-garis" data-salin="${esc(apUrl)}">${ik('salin')}Salin</button>` : ''}<a class="btn btn-garis" href="https://kgkproduction.my.id/domain.html" target="_blank" rel="noopener">${ik('web')}Panduan domain</a></div></form>`;
   const riwayat = audit.length ? `<div class="isi-kartu daftar">${audit.map((a) => `<div><span class="waktu">${relatif(a.waktu)}</span><span class="ik">${ik('denyut')}</span><span>${esc(a.aksi.replace(/_/g, ' ').toLowerCase())}${a.objek ? ' · ' + esc(a.objek) : ''}</span></div>`).join('')}</div>` : '<div class="kosong">Belum ada riwayat.</div>';
   return `<a href="#klinik" style="display:inline-flex;align-items:center;gap:6px;font-weight:700">${ik('kiri')}Semua klinik</a>` + hero({ judul: esc(k.nama), sub: `${esc(k.alamat || k.kota || '')} · Pemilik ${esc(k.nama_pemilik)} · pelanggan sejak ${tgl(k.dibuat_pada)}`, tombol, kpi }) +
     (sisa != null && sisa <= 7 && k.paket === 'PREMIUM' ? strip({ jenis: 'kuning', ik: 'jam', judul: 'Langganan hampir habis', teks: `Premium berakhir ${tgl(k.aktif_sampai)}`, ke: '#pesanan', tombol: 'Pesanan' }) : '') +
-    `<div class="grid-2"><div style="display:flex;flex-direction:column;gap:14px">${kartu('pin', 'Lokasi', lokasi)}${kartu('server', 'Data instalasi & kuota', data)}</div>${kartu('jam', 'Riwayat', riwayat)}</div>`;
+    `<div class="grid-2"><div style="display:flex;flex-direction:column;gap:14px">${kartu('pin', 'Lokasi', lokasi)}${kartu('server', 'Data instalasi & kuota', data)}${kartu('web', 'Alamat aplikasi', alamat)}</div>${kartu('jam', 'Riwayat', riwayat)}</div>`;
 }
 
 // V1.7.12: tampilkan bukti bayar dari website pada Cek Pembayaran.
@@ -829,6 +835,19 @@ async function muatRilis() {
   } catch (er) { RILIS = { galat: er.message }; }
   gambarRilis();
 }
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'formAlamat') return;
+  e.preventDefault();
+  const f = e.target, id = f.dataset.klinik, v = f.elements.slug.value.trim().toLowerCase();
+  if (v && !/^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/.test(v)) return toast('Alamat pendek 3–40 huruf kecil, angka atau tanda minus, tidak diawali/diakhiri minus.', true);
+  if (DEMO) return toast('Mode demo: alamat tidak disimpan.');
+  try {
+    const r = await rpc('admin_alamat_pendek', { p_klinik: id, p_slug: v });
+    const k = S.klinik.find((x) => x.id === id); if (k) k.alamat_pendek = r.alamat_pendek || null;
+    toast(r.alamat_pendek ? 'Alamat aktif: kgkproduction.my.id/' + r.alamat_pendek : 'Alamat pendek dihapus.');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  } catch (er) { toast(er.message, true); }
+});
 document.addEventListener('submit', async (e) => {
   const f = e.target;
   if (f.id === 'formPemasang') {
