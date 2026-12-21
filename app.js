@@ -97,13 +97,14 @@ const MENU_DASAR = [
   { kunci: 'toko', ikon: 'web', label: 'Website & Toko', pemilik: true },
   { kunci: 'produk', ikon: 'kotak', label: 'Produk', pemilik: true },
   { kunci: 'rilis', ikon: 'server', label: 'Rilis Aplikasi', pemilik: true },
+  { kunci: 'demo', ikon: 'mata', label: 'Pengunjung Demo' },
   { kunci: 'tiket', ikon: 'wa', label: 'Tiket Bantuan' },
   { kunci: 'bantuan', ikon: 'perisai', label: 'Akses Bantuan', pemilik: true },
   { kunci: 'tim', ikon: 'tim', label: 'Tim', atur: true },
   { kunci: 'pengaturan', ikon: 'atur', label: 'Pengaturan', atur: true, pemilik: true },
 ];
 const WAJIB_TAMPIL = ['beranda', 'pengaturan'];
-const PILIHAN_IKON = { ringkasan: 'Rumah', web: 'Website', klinik: 'Klinik', pesanan: 'Tas belanja', kunci: 'Kunci', perisai: 'Perisai', tim: 'Orang', atur: 'Gerigi', uang: 'Uang', grafik: 'Grafik', kalender: 'Kalender', surat: 'Surat', wa: 'Chat', db: 'Database', server: 'Server', pin: 'Lokasi', bintang: 'Bintang', kotak: 'Kotak', gembok: 'Gembok', denyut: 'Denyut' };
+const PILIHAN_IKON = { mata: 'Mata', ringkasan: 'Rumah', web: 'Website', klinik: 'Klinik', pesanan: 'Tas belanja', kunci: 'Kunci', perisai: 'Perisai', tim: 'Orang', atur: 'Gerigi', uang: 'Uang', grafik: 'Grafik', kalender: 'Kalender', surat: 'Surat', wa: 'Chat', db: 'Database', server: 'Server', pin: 'Lokasi', bintang: 'Bintang', kotak: 'Kotak', gembok: 'Gembok', denyut: 'Denyut' };
 const CFG_DASAR = { nama_portal: 'Portal Bisnis', sub_judul: 'KGK Production', logo: null, tema: { nama: 'biru' }, menu: [] };
 let CFG = (() => { try { return { ...CFG_DASAR, ...JSON.parse(localStorage.getItem(DEMO ? 'kgk-portal-cfg-demo' : 'kgk-portal-cfg') || '{}') }; } catch { return { ...CFG_DASAR }; } })();
 function susunMenu(cfg = CFG) {
@@ -196,7 +197,11 @@ function dataDemo() {
   klinik[0].db_sel_persen = 24.6; klinik[0].db_sel_terpakai = 2460000; klinik[0].db_sheet = 31; klinik[0].db_file_mb = 18; klinik[0].app_url = 'https://script.google.com/macros/s/CONTOH-DEMO-HARMONI/exec';
   klinik[1].db_sel_persen = 83.2; klinik[1].db_sel_terpakai = 8320000; klinik[1].db_sheet = 44; klinik[1].db_file_mb = 61;
   klinik[2].db_sel_persen = 9.4; klinik[2].db_sel_terpakai = 940000; klinik[2].db_sheet = 27; klinik[2].db_file_mb = 6;
-  return { tiket, tiketSiap: true, toko, klinik, pesanan, kode, bantuan, audit, infra: { db_bytes: 40054784, baris: 4812, koneksi: 6, koneksi_maks: 60, email_portal: { siap: true, terkirim_24j: 7, gagal_24j: 0, menunggu: 0, terakhir: h(2), total: 31 } }, latensi: 142,
+  const demo = [
+    { id: 3, nama: 'drg. Sinta Putri', whatsapp: '6281234567890', profesi: 'Dokter gigi', klinik: 'Klinik Gigi Sehat', kota: 'Kota Bandung', sumber: 'instagram.com', jumlah_kunjungan: 3, dibuat_pada: h(5), terakhir_pada: h(1), dihubungi_pada: null, catatan: null },
+    { id: 2, nama: 'Andi Pratama', whatsapp: '6285700011122', profesi: 'Terapis gigi', klinik: null, kota: 'Kab. Sleman', sumber: null, jumlah_kunjungan: 1, dibuat_pada: h(30), terakhir_pada: h(30), dihubungi_pada: null, catatan: null },
+    { id: 1, nama: 'drg. Bima Santoso', whatsapp: '6281399988877', profesi: 'Pemilik klinik', klinik: 'Bima Dental Care', kota: 'Kota Surabaya', sumber: 'google.com', jumlah_kunjungan: 2, dibuat_pada: h(90), terakhir_pada: h(60), dihubungi_pada: h(70), catatan: 'Minat Premium tahunan, telepon lagi Senin' }];
+  return { demo, tiket, tiketSiap: true, toko, klinik, pesanan, kode, bantuan, audit, infra: { db_bytes: 40054784, baris: 4812, koneksi: 6, koneksi_maks: 60, email_portal: { siap: true, terkirim_24j: 7, gagal_24j: 0, menunggu: 0, terakhir: h(2), total: 31 } }, latensi: 142,
     tim: [{ email: 'guntur@demo', nama: 'Guntur', peran: 'PEMILIK', aktif: true, sudah_daftar: true, terakhir_masuk: new Date().toISOString() }, { email: 'rina@contoh.id', nama: 'Rina (Admin Penjualan)', peran: 'STAF', aktif: true, sudah_daftar: true, terakhir_masuk: new Date(Date.now() - 864e5).toISOString() }, { email: 'dodi@contoh.id', nama: 'Dodi', peran: 'STAF', aktif: true, sudah_daftar: false, terakhir_masuk: null }] };
 }
 
@@ -230,14 +235,18 @@ async function muat() {
   const tk = await sb.rpc('admin_toko');
   const tt = await sb.rpc('admin_tiket');
   const bk = await sb.rpc('admin_bukti_ringkas');
-  S = { toko: tk.error ? null : tk.data, klinik: k.data, pesanan: p.data, kode: c.data, bantuan: b.data, audit: [], infra: infra.data, latensi, tim, tiket: tt.error ? [] : tt.data || [], tiketSiap: !tt.error, bukti: bk.error ? {} : bk.data || {} };
+  const pd = await sb.rpc('admin_pengunjung_demo');
+  S = { toko: tk.error ? null : tk.data, klinik: k.data, pesanan: p.data, kode: c.data, bantuan: b.data, audit: [], infra: infra.data, latensi, tim, tiket: tt.error ? [] : tt.data || [], tiketSiap: !tt.error, bukti: bk.error ? {} : bk.data || {}, demo: pd.error ? [] : pd.data || [] };
 }
 
 // ---------------------------------------------------------------- turunan
 const namaKlinik = (id) => S.klinik.find((k) => k.id === id)?.nama || '—';
+const demoBaru = () => (S.demo || []).filter((d) => !d.dihubungi_pada && Date.now() - new Date(d.dibuat_pada) < 14 * 864e5);
 const tiketBaru = () => (S.tiket || []).filter((t) => t.belum_dibaca && t.status !== 'SELESAI');
 function peringatan() {
   const w = [];
+  const db = demoBaru();
+  if (db.length) w.push({ jenis: 'biru', ik: 'mata', judul: 'Pengunjung demo baru', teks: db.length === 1 ? `${db[0].nama}${db[0].kota ? ' (' + db[0].kota + ')' : ''} mencoba demo dan belum dihubungi` : `${db.length} orang mencoba demo dan belum dihubungi`, ke: '#demo', tombol: 'Hubungi' });
   const tb = tiketBaru();
   if (tb.length) w.push({ jenis: 'biru', ik: 'wa', judul: 'Tiket Bantuan baru', teks: tb.length === 1 ? `${tb[0].klinik || namaKlinik(tb[0].klinik_id)}: ${tb[0].judul}` : `${tb.length} tiket dari klinik menunggu dibalas`, ke: '#tiket', tombol: 'Balas' });
   for (const k of S.klinik) {
@@ -516,6 +525,58 @@ function isiTiket() {
     return `<div class="tiket-item${buka ? ' buka' : ''}"><button type="button" class="tiket-kepala" data-tiket-buka="${esc(t.id)}" aria-expanded="${buka}"><span><b>${esc(t.judul)}${t.belum_dibaca ? ' <i class="titik-baru" title="Belum dibaca"></i>' : ''}</b><small>${esc(t.klinik || namaKlinik(t.klinik_id))} · ${esc(KATEGORI_TIKET[t.kategori] || t.kategori)} · ${esc(t.nomor)} · ${relatif(t.diubah_pada || t.dibuat_pada)}</small></span><span class="chip ${st[0]}">${st[1]}</span></button>${chat}</div>`;
   }).join('');
 }
+// ---------------------------------------------------------------- pengunjung demo
+// Orang yang mengisi nama & WhatsApp sebelum membuka kgkproduction.my.id/demo/ (tabel pengunjung_demo).
+let DEMO_SARING = 'BELUM', DEMO_CARI = '';
+const pesanDemo = (d) => `Halo ${d.nama}, terima kasih sudah mencoba demo KGK Pro Dental. Saya dari KGK Production. Bagaimana kesannya? Kalau ada yang ingin ditanyakan atau mau dibantu pasang di klinik${d.klinik ? ' ' + d.klinik : ''}, kabari saya ya.`;
+function isiDemo() {
+  const semua = S.demo || [], q = DEMO_CARI.toLowerCase();
+  const d = semua.filter((x) => (DEMO_SARING === 'SEMUA' || (DEMO_SARING === 'BELUM' ? !x.dihubungi_pada : !!x.dihubungi_pada)) && (!q || [x.nama, x.whatsapp, x.kota, x.profesi, x.klinik].some((v) => String(v || '').toLowerCase().includes(q))));
+  if (!d.length) return `<div class="kosong">${semua.length ? 'Tidak ada yang cocok di daftar ini.' : 'Belum ada yang mencoba demo. Bagikan tautan kgkproduction.my.id/demo/ ke calon pembeli.'}</div>`;
+  return `<div class="gulir"><table><thead><tr><th class="kiri">Nama</th><th>WhatsApp</th><th>Kota</th><th>Kunjungan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${d.map((x) => `<tr>
+    <td class="kiri"><b>${esc(x.nama)}</b><small>${esc([x.profesi, x.klinik].filter(Boolean).join(' · ') || '—')}${x.sumber ? ' · dari ' + esc(x.sumber) : ''}</small>${x.catatan ? `<small>${ik('surat')}${esc(x.catatan)}</small>` : ''}</td>
+    <td>+${esc(x.whatsapp)}</td>
+    <td>${esc(x.kota || '—')}</td>
+    <td><b>${x.jumlah_kunjungan || 1}×</b><small>pertama ${tglJam(x.dibuat_pada)}</small><small>terakhir ${relatif(x.terakhir_pada)}</small></td>
+    <td><span class="chip ${x.dihubungi_pada ? 'hijau' : 'kuning'}">${x.dihubungi_pada ? ik('centang') + 'Sudah dihubungi' : ik('jam') + 'Belum'}</span>${x.dihubungi_pada ? `<small>${tgl(x.dihubungi_pada)}</small>` : ''}</td>
+    <td><span class="baris-tombol" style="margin:0;justify-content:center;flex-wrap:nowrap"><a class="btn btn-utama kecil" target="_blank" rel="noopener" href="https://wa.me/${esc(x.whatsapp)}?text=${encodeURIComponent(pesanDemo(x))}" data-d-wa="${x.id}">${ik('wa')}WA</a><button type="button" class="btn btn-garis kecil" data-d-tandai="${x.id}" data-sudah="${x.dihubungi_pada ? 0 : 1}">${x.dihubungi_pada ? 'Batal tandai' : 'Tandai dihubungi'}</button><button type="button" class="btn btn-garis kecil" data-d-catat="${x.id}" aria-label="Catatan">${ik('surat')}</button><button type="button" class="btn btn-bahaya kecil" data-d-hapus="${x.id}" aria-label="Hapus">${ik('silang')}</button></span></td></tr>`).join('')}</tbody></table></div>`;
+}
+function halDemo() {
+  const d = S.demo || [], belum = d.filter((x) => !x.dihubungi_pada).length, mgg = d.filter((x) => Date.now() - new Date(x.dibuat_pada) < 7 * 864e5).length;
+  const pil = [['BELUM', `Belum dihubungi (${belum})`], ['SUDAH', `Sudah (${d.length - belum})`], ['SEMUA', `Semua (${d.length})`]].map(([k, l]) => `<button type="button" class="pil-garis${DEMO_SARING === k ? ' aktif' : ''}" data-demo-saring="${k}">${esc(l)}</button>`).join('');
+  return hero({ judul: 'Pengunjung Demo', sub: 'Orang yang mengisi nama dan WhatsApp sebelum mencoba demo di website. Hubungi mereka selagi masih hangat, lalu tandai supaya tim tahu.', tombol: `<a class="btn btn-putih" href="https://kgkproduction.my.id/demo/" target="_blank" rel="noopener">${ik('mata')}<span>Buka demo</span></a><button type="button" class="btn btn-putih" data-demo-unduh>${ik('db')}<span>Unduh CSV</span></button>`, kpi: tileKpi('tim', d.length, 'Total', 'Pengunjung') + tileKpi('kalender', mgg, 'Baru', '7 Hari') + tileKpi('jam', belum, 'Belum', 'Dihubungi') + tileKpi('denyut', d.filter((x) => (x.jumlah_kunjungan || 1) > 1).length, 'Kembali', 'Lagi') }) +
+    kartu('mata', 'Daftar pengunjung', `<div class="saring-pesan">${pil}<input type="search" class="cari-demo" placeholder="Cari nama, nomor, kota…" value="${esc(DEMO_CARI)}" data-demo-cari style="margin-left:auto;min-width:200px;padding:6px 12px;border:1px solid var(--garis);border-radius:999px;font:inherit"></div><div id="isiDemo">${isiDemo()}</div>`, '', 'tegas');
+}
+async function rpcDemo(nama, arg, demo) {
+  if (DEMO) { demo(); return; }
+  const r = await sb.rpc(nama, arg); if (r.error) throw new Error(r.error.message); S.demo = r.data || [];
+}
+const gambarDemo = () => { const el = $('#isiDemo'); if (el) el.innerHTML = isiDemo(); gambarMenu('demo'); gambarNotif(); };
+document.addEventListener('input', (e) => { const c = e.target.closest('[data-demo-cari]'); if (c) { DEMO_CARI = c.value; gambarDemo(); } });
+document.addEventListener('click', async (e) => {
+  const b = (n) => e.target.closest(`[data-${n}]`); let x;
+  try {
+    if ((x = b('demo-saring'))) { DEMO_SARING = x.dataset.demoSaring; $('#isi').innerHTML = halDemo(); return; }
+    if ((x = b('demo-unduh'))) {
+      const kol = ['nama', 'whatsapp', 'profesi', 'klinik', 'kota', 'sumber', 'jumlah_kunjungan', 'dibuat_pada', 'terakhir_pada', 'dihubungi_pada', 'catatan'];
+      const sel = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const csv = '\ufeff' + [kol.join(','), ...(S.demo || []).map((r) => kol.map((k) => sel(r[k])).join(','))].join('\r\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'pengunjung-demo-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click(); return;
+    }
+    if ((x = b('d-wa'))) {
+      const id = Number(x.dataset.dWa), d = S.demo.find((y) => y.id === id);
+      if (d && !d.dihubungi_pada) setTimeout(async () => { if (await tanya({ judul: 'Sudah menghubungi ' + d.nama + '?', teks: 'Tandai sebagai sudah dihubungi supaya tidak terhubungi dua kali oleh tim.', ya: 'Tandai dihubungi', ikon: 'wa' })) { await rpcDemo('admin_demo_dihubungi', { p_id: id, p_sudah: true }, () => { d.dihubungi_pada = new Date().toISOString(); }); gambarDemo(); } }, 400);
+      return;
+    }
+    if ((x = b('d-tandai'))) { const id = Number(x.dataset.dTandai), sudah = x.dataset.sudah === '1'; await rpcDemo('admin_demo_dihubungi', { p_id: id, p_sudah: sudah }, () => { const d = S.demo.find((y) => y.id === id); d.dihubungi_pada = sudah ? new Date().toISOString() : null; }); gambarDemo(); return; }
+    if ((x = b('d-catat'))) {
+      const id = Number(x.dataset.dCatat), d = S.demo.find((y) => y.id === id); const t = prompt('Catatan untuk ' + d.nama + ' (misal: minat paket Premium, telepon lagi Senin):', d.catatan || ''); if (t == null) return;
+      await rpcDemo('admin_demo_dihubungi', { p_id: id, p_sudah: !!d.dihubungi_pada, p_catatan: t }, () => { d.catatan = t.trim() || null; }); gambarDemo(); toast('Catatan disimpan.'); return;
+    }
+    if ((x = b('d-hapus'))) { const id = Number(x.dataset.dHapus), d = S.demo.find((y) => y.id === id); if (!(await tanya({ judul: 'Hapus ' + d.nama + '?', teks: 'Data pengunjung ini dihapus permanen dari portal.', ya: 'Hapus', bahaya: true }))) return; await rpcDemo('admin_hapus_demo', { p_id: id }, () => { S.demo = S.demo.filter((y) => y.id !== id); }); gambarDemo(); toast('Data pengunjung dihapus.'); }
+  } catch (er) { toast(er.message, true); }
+});
+
 function halTiket() {
   const d = S.tiket || [], aktif = d.filter((t) => t.status !== 'SELESAI').length;
   const pil = [['AKTIF', `Perlu ditangani (${aktif})`], ['SEMUA', `Semua (${d.length})`], ['SELESAI', 'Selesai']].map(([k, l]) => `<button type="button" class="pil-garis${TIKET_SARING === k ? ' aktif' : ''}" data-tiket-saring="${k}">${esc(l)}</button>`).join('');
@@ -580,9 +641,9 @@ function menuTampil() {
   return susunMenu().filter((m) => m.tampil && (!m.pemilik || pemilik()));
 }
 function gambarMenu(aktif) {
-  const lenc = { klinik: S ? S.klinik.length : 0, pesanan: S ? S.pesanan.filter((p) => p.status === 'BARU').length : 0, bantuan: S ? S.bantuan.length : 0, tiket: S ? tiketBaru().length : 0 };
+  const lenc = { klinik: S ? S.klinik.length : 0, pesanan: S ? S.pesanan.filter((p) => p.status === 'BARU').length : 0, bantuan: S ? S.bantuan.length : 0, tiket: S ? tiketBaru().length : 0, demo: S ? demoBaru().length : 0 };
   const M = menuTampil();
-  const L = (m) => lenc[m.kunci] ? `<span class="lencana ${m.kunci === 'pesanan' || m.kunci === 'bantuan' || m.kunci === 'tiket' ? 'biru' : ''}">${lenc[m.kunci]}</span>` : '';
+  const L = (m) => lenc[m.kunci] ? `<span class="lencana ${m.kunci === 'pesanan' || m.kunci === 'bantuan' || m.kunci === 'tiket' || m.kunci === 'demo' ? 'biru' : ''}">${lenc[m.kunci]}</span>` : '';
   const cur = (m) => (m.kunci === aktif ? ' aria-current="page"' : '');
   const a = (m) => `<a href="#${m.kunci}"${cur(m)} title="${esc(m.label)}">${ik(m.ikon)}<span class="teks">${esc(m.label)}</span>${L(m)}</a>`;
   const utama = M.filter((m) => !m.atur), atur = M.filter((m) => m.atur);
@@ -610,7 +671,7 @@ async function router() {
   gambarMenu(hal);
   const isi = $('#isi');
   try {
-    isi.innerHTML = hal === 'klinik' && id ? await halDetail(id) : hal === 'klinik' ? halKlinik() : hal === 'pesanan' || hal === 'kode' ? halPesanan() : hal === 'bantuan' ? halBantuan() : hal === 'tiket' ? halTiket() : hal === 'tim' ? halTim() : hal === 'pengaturan' ? halPengaturan() : hal === 'toko' ? halToko() : hal === 'produk' ? halProduk() : hal === 'rilis' ? halRilis() : halRingkasan();
+    isi.innerHTML = hal === 'klinik' && id ? await halDetail(id) : hal === 'klinik' ? halKlinik() : hal === 'pesanan' || hal === 'kode' ? halPesanan() : hal === 'bantuan' ? halBantuan() : hal === 'tiket' ? halTiket() : hal === 'demo' ? halDemo() : hal === 'tim' ? halTim() : hal === 'pengaturan' ? halPengaturan() : hal === 'toko' ? halToko() : hal === 'produk' ? halProduk() : hal === 'rilis' ? halRilis() : halRingkasan();
   } catch (e) { isi.innerHTML = `<div class="kosong">Gagal menampilkan halaman: ${esc(e.message)}</div>`; }
   gambarNotif(); tutupPanel();
   window.scrollTo(0, 0);
