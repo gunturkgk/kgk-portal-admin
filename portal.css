@@ -747,3 +747,9 @@ dialog.tanya .baris-tombol{padding:12px 20px 18px;justify-content:flex-end}
 .bp-bar{height:10px;border-radius:999px;background:#eef3f9;overflow:hidden}
 .bp-bar span{display:block;height:100%;border-radius:inherit;background:var(--hijau)}
 .batas-pemasang.kuning .bp-bar span{background:var(--kuning)}.batas-pemasang.merah .bp-bar span{background:var(--merah)}
+
+/* V1.7.24: Rilis Aplikasi bertab */
+.rilis-satu{max-width:640px}.rilis-satu .kartu{margin:0}
+[data-panel-rilis] .rilis-grid{margin-top:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.tab-pesan .lencana.kuning{background:var(--kuning);color:#fff}.tab-pesan .lencana.merah{background:var(--merah);color:#fff}
+@media (max-width:1023px){[data-panel-rilis] .rilis-grid{grid-template-columns:minmax(0,1fr)}}

@@ -756,7 +756,7 @@ document.addEventListener('click', async (e) => {
   } catch (er) { toast('Gagal: ' + er.message, true); }
 });
 // ---------------------------------------------------------------- rilis aplikasi & Halaman Pemasangan (V1.7.4)
-let RILIS = null;
+let RILIS = null, RILIS_TAB = 'daftar';
 function isiRilis() {
   const head = (kpi = '') => hero({ judul: 'Rilis Aplikasi', sub: 'Unggah versi aplikasi untuk pembeli. Pembeli memasang lewat Halaman Pemasangan, dan klinik lama memperbarui lewat tombol Perbarui aplikasi.', kpi });
   if (!RILIS) return head() + '<div class="kosong">Memuat…</div>';
@@ -780,7 +780,16 @@ function isiRilis() {
       <label class="isian">Alamat Halaman Pemasangan KGK<input name="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(RILIS.url || '')}"></label>
       <small class="redup">Dipakai di tombol "Salin pesan untuk pembeli" dan tombol Perbarui di aplikasi klinik.</small>
       <button type="submit" class="btn btn-garis lebar">${ik('centang')}Simpan alamat</button></form>`;
-  return head(kpi) + `<div class="rilis-grid"><div>${kartu('server', 'Daftar rilis', daftar, '', 'tegas')}</div><div>${kartu('web', 'Halaman Pemasangan', pemasang)}${kartuBatasPemasang()}${kartu('plus', 'Unggah rilis baru', unggah)}</div></div>`;
+  // V1.7.24: tiga tab supaya halaman tidak menumpuk ke bawah.
+  const p = RILIS.pengguna, nP = p ? Number(p.jumlah || 0) : 0;
+  const tabs = [
+    ['daftar', 'Daftar rilis|Daftar', d.length, kartu('server', 'Daftar rilis', daftar, '', 'tegas')],
+    ['pemasang', 'Halaman Pemasangan|Pemasang', p && nP >= 70 ? '!' : '', `<div class="rilis-grid">${kartu('web', 'Halaman Pemasangan', pemasang)}${kartuBatasPemasang() || '<div></div>'}</div>`],
+    ['unggah', 'Unggah rilis baru|Unggah', '', `<div class="rilis-satu">${kartu('plus', 'Unggah rilis baru', unggah)}</div>`]
+  ];
+  if (!tabs.some(([k]) => k === RILIS_TAB)) RILIS_TAB = 'daftar';
+  return head(kpi) + `<div class="tab-pesan" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" data-tab-rilis="${k}" aria-selected="${k === RILIS_TAB}"><span class="tp-panjang">${esc(l.split('|')[0])}</span><span class="tp-pendek">${esc(l.split('|')[1])}</span>${n !== '' && n != null ? `<span class="lencana ${n === '!' ? (nP >= 90 ? 'merah' : 'kuning') : 'biru'}">${n}</span>` : ''}</button>`).join('')}</div>` +
+    tabs.map(([k, , , isi]) => `<div class="panel-pesan" data-panel-rilis="${k}"${k === RILIS_TAB ? '' : ' hidden'}>${isi}</div>`).join('');
 }
 // V1.7.23: akun Google yang memakai Halaman Pemasangan. Selama aplikasi Google "KGK Pemasang" belum diverifikasi,
 // Google membatasi 100 akun seumur aplikasi. Pemasang V1.5 mengirim sidik SHA-256 Gmail (bukan Gmail-nya).
@@ -846,9 +855,16 @@ document.addEventListener('submit', async (e) => {
     }
     pr.textContent = `${files.length} berkas ${j.versi} terunggah. Tekan Aktifkan kalau sudah siap dipakai pembeli.`;
     RILIS.jumlah = { ...(RILIS.jumlah || {}), [id]: files.length };
+    RILIS_TAB = 'daftar';
     await muatRilis();
     toast('Rilis ' + j.versi + ' terunggah.');
   } catch (er) { pr.textContent = ''; toast('Gagal unggah: ' + er.message, true); } finally { tb.disabled = false; }
+});
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-tab-rilis]'); if (!t) return;
+  RILIS_TAB = t.dataset.tabRilis;
+  document.querySelectorAll('[data-tab-rilis]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tabRilis === RILIS_TAB)));
+  document.querySelectorAll('[data-panel-rilis]').forEach((x) => (x.hidden = x.dataset.panelRilis !== RILIS_TAB));
 });
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-rilis-aktif]'); if (!b) return;
