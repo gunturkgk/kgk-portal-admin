@@ -780,7 +780,25 @@ function isiRilis() {
       <label class="isian">Alamat Halaman Pemasangan KGK<input name="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(RILIS.url || '')}"></label>
       <small class="redup">Dipakai di tombol "Salin pesan untuk pembeli" dan tombol Perbarui di aplikasi klinik.</small>
       <button type="submit" class="btn btn-garis lebar">${ik('centang')}Simpan alamat</button></form>`;
-  return head(kpi) + `<div class="rilis-grid"><div>${kartu('server', 'Daftar rilis', daftar, '', 'tegas')}</div><div>${kartu('web', 'Halaman Pemasangan', pemasang)}${kartu('plus', 'Unggah rilis baru', unggah)}</div></div>`;
+  return head(kpi) + `<div class="rilis-grid"><div>${kartu('server', 'Daftar rilis', daftar, '', 'tegas')}</div><div>${kartu('web', 'Halaman Pemasangan', pemasang)}${kartuBatasPemasang()}${kartu('plus', 'Unggah rilis baru', unggah)}</div></div>`;
+}
+// V1.7.23: akun Google yang memakai Halaman Pemasangan. Selama aplikasi Google "KGK Pemasang" belum diverifikasi,
+// Google membatasi 100 akun seumur aplikasi. Pemasang V1.5 mengirim sidik SHA-256 Gmail (bukan Gmail-nya).
+function kartuBatasPemasang() {
+  const p = RILIS.pengguna;
+  if (!p) return '';
+  const n = Number(p.jumlah || 0), batas = Number(p.batas || 100), pct = Math.min(100, Math.round((n / batas) * 100));
+  const nada = n >= 90 ? 'merah' : n >= 70 ? 'kuning' : 'hijau';
+  const pesan = n >= batas ? 'Batas tercapai. Akun Google baru tidak bisa membuka Halaman Pemasangan sampai aplikasi diverifikasi Google. Klinik yang sudah terpasang tetap berjalan.'
+    : n >= 90 ? 'Hampir penuh. Segera ajukan verifikasi Google untuk aplikasi KGK Pemasang (prosesnya bisa beberapa minggu).'
+    : n >= 70 ? 'Mulai ajukan verifikasi Google sekarang, supaya selesai sebelum batas 100 tercapai.'
+    : 'Masih aman. Ajukan verifikasi Google sekitar 60–70 akun.';
+  const isi = `<div class="isi-kartu batas-pemasang ${nada}">
+      <div class="status-baris"><b class="bp-angka">${n}<small> / ${batas} akun</small></b><span class="chip ${nada}">${nada === 'hijau' ? 'Aman' : nada === 'kuning' ? 'Siapkan verifikasi' : 'Hampir penuh'}</span></div>
+      <div class="bp-bar" role="progressbar" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="${batas}"><span style="width:${pct}%"></span></div>
+      <small>${esc(pesan)}</small>
+      <small class="redup">${Number(p.baru_30hari || 0)} akun baru dalam 30 hari${p.terakhir ? ' · terakhir dibuka: ' + relatif(p.terakhir) : ''}. Dihitung sejak Pemasang V1.5. Angka resmi ada di Google Cloud › Google Auth Platform › Audience.</small></div>`;
+  return kartu('perisai', 'Batas pengguna Google', isi);
 }
 function halRilis() {
   if (!pemilik()) return '<div class="kosong">Menu ini khusus Pemilik portal.</div>';
@@ -794,11 +812,11 @@ document.addEventListener('change', (e) => {
 });
 const gambarRilis = () => { const el = $('#isiRilis'); if (el) el.innerHTML = isiRilis(); };
 async function muatRilis() {
-  if (DEMO) { RILIS = { daftar: [{ id: 1, produk: 'kgk-basic', versi: 'V1.6.711.148', catatan: 'Contoh rilis demo', aktif: true, dibuat_pada: new Date().toISOString(), berkas: 91, ukuran_kb: 6205 }], url: 'https://script.google.com/macros/s/CONTOH-PEMASANG/exec' }; return setTimeout(gambarRilis); }
+  if (DEMO) { RILIS = { daftar: [{ id: 1, produk: 'kgk-basic', versi: 'V1.6.711.148', catatan: 'Contoh rilis demo', aktif: true, dibuat_pada: new Date().toISOString(), berkas: 91, ukuran_kb: 6205 }], url: 'https://script.google.com/macros/s/CONTOH-PEMASANG/exec' , pengguna: { jumlah: 12, batas: 100, baru_30hari: 12, terakhir: new Date().toISOString() } }; return setTimeout(gambarRilis); }
   try {
-    const [a, b] = await Promise.all([sb.rpc('admin_rilis'), sb.rpc('rilis_info', { p_produk: 'kgk-basic' })]);
+    const [a, b, c] = await Promise.all([sb.rpc('admin_rilis'), sb.rpc('rilis_info', { p_produk: 'kgk-basic' }), sb.rpc('admin_pengguna_pemasang')]);
     const jumlah = (RILIS && RILIS.jumlah) || {};
-    RILIS = a.error ? { galat: 'Fitur rilis belum terpasang di database portal.' } : { daftar: a.data || [], url: (b.data && b.data.pemasang_url) || '', jumlah };
+    RILIS = a.error ? { galat: 'Fitur rilis belum terpasang di database portal.' } : { daftar: a.data || [], url: (b.data && b.data.pemasang_url) || '', jumlah, pengguna: c.error ? null : c.data };
   } catch (er) { RILIS = { galat: er.message }; }
   gambarRilis();
 }
