@@ -759,3 +759,15 @@ dialog.tanya .baris-tombol{padding:12px 20px 18px;justify-content:flex-end}
 .awalan-isian{display:flex;align-items:stretch;border:1px solid var(--garis);border-radius:12px;overflow:hidden;background:#fff;margin-top:6px}
 .awalan-isian span{display:flex;align-items:center;padding:0 10px;background:#eef3f9;color:var(--redup);font-size:13px;white-space:nowrap;border-right:1px solid var(--garis)}
 .awalan-isian input{flex:1;min-width:0;border:0!important;border-radius:0!important;margin:0!important;box-shadow:none!important}
+
+/* V1.7.26: sasaran rilis */
+.rilis-sasaran{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.tautan-kecil{border:0;background:none;padding:0 4px;color:var(--aksi-teks,#1d4ed8);font:inherit;font-size:12.5px;font-weight:700;text-decoration:underline;cursor:pointer}
+.sasaran-form{grid-column:1/-1;display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--garis);border-radius:14px;background:#fff}
+.sasaran-pilih{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sasaran-pilih label,.sasaran-oto{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--garis);border-radius:12px;cursor:pointer}
+.sasaran-pilih small,.sasaran-oto small,.sasaran-klinik small{display:block;color:var(--redup);font-size:12px;font-weight:500}
+.sasaran-pilih label:has(input:checked){border-color:var(--aksi,#2563eb);background:var(--biru-l)}
+.sasaran-klinik{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;max-height:240px;overflow:auto}
+.sasaran-klinik label{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:10px;background:#f6f8fb;cursor:pointer}
+@media (max-width:560px){.sasaran-pilih{grid-template-columns:1fr}}

@@ -767,14 +767,15 @@ function isiRilis() {
   const head = (kpi = '') => hero({ judul: 'Rilis Aplikasi', sub: 'Unggah versi aplikasi untuk pembeli. Pembeli memasang lewat Halaman Pemasangan, dan klinik lama memperbarui lewat tombol Perbarui aplikasi.', kpi });
   if (!RILIS) return head() + '<div class="kosong">Memuat…</div>';
   if (RILIS.galat) return head() + `<div class="kosong">${esc(RILIS.galat)}</div>`;
-  const d = RILIS.daftar || [], akt = d.find((r) => r.aktif);
+  const d = RILIS.daftar || [], akt = d.find((r) => r.aktif && r.sasaran !== 'PILIH') || d.find((r) => r.aktif);
   const kpi = tileKpi('denyut', akt ? esc(akt.versi) : '—', 'Versi aktif') + tileKpi('kotak', akt ? akt.berkas : '—', 'Berkas', akt ? Number(akt.ukuran_kb || 0).toLocaleString('id-ID') + ' KB' : '') +
     tileKpi('server', d.length, 'Rilis', 'diunggah') + tileKpi('web', RILIS.url ? 'Siap' : 'Belum', 'Halaman', 'Pemasangan');
   const daftar = d.length ? `<div class="rilis-daftar">${d.map((r) => `<div class="rilis-item${r.aktif ? ' aktif' : ''}">
       <span class="rilis-ik">${ik(r.aktif ? 'centang' : 'kotak')}</span>
-      <div class="rilis-info"><b>${esc(r.versi)}</b><small>${esc(r.catatan || 'Tanpa catatan')}</small><small>${tglJam(r.dibuat_pada)} · ${r.berkas} berkas · ${Number(r.ukuran_kb || 0).toLocaleString('id-ID')} KB</small></div>
+      <div class="rilis-info"><b>${esc(r.versi)}</b><small>${esc(r.catatan || 'Tanpa catatan')}</small><small>${tglJam(r.dibuat_pada)} · ${r.berkas} berkas · ${Number(r.ukuran_kb || 0).toLocaleString('id-ID')} KB</small>
+        <span class="rilis-sasaran"><span class="chip ${r.sasaran === 'PILIH' ? 'biru' : 'abu'}">${r.sasaran === 'PILIH' ? (r.klinik || []).length + ' klinik terpilih' : 'Semua klinik'}</span><span class="chip ${r.otomatis ? 'kuning' : 'abu'}">${r.otomatis ? 'Otomatis 02.00' : 'Ditawarkan'}</span><button type="button" class="tautan-kecil" data-rilis-atur="${r.id}">${RILIS.atur === r.id ? 'Tutup' : 'Atur sasaran'}</button></span></div>
       <span class="chip ${r.aktif ? 'hijau' : ''}">${r.aktif ? 'Aktif' : 'Belum aktif'}</span>
-      <button type="button" class="btn ${r.aktif ? 'btn-garis' : 'btn-utama'} kecil" data-rilis-aktif="${r.id}" data-nilai="${r.aktif ? '0' : '1'}">${r.aktif ? 'Matikan' : 'Aktifkan'}</button></div>`).join('')}</div>` : '<div class="kosong">Belum ada rilis. Unggah rilis.json lewat kartu Unggah rilis baru.</div>';
+      <button type="button" class="btn ${r.aktif ? 'btn-garis' : 'btn-utama'} kecil" data-rilis-aktif="${r.id}" data-nilai="${r.aktif ? '0' : '1'}">${r.aktif ? 'Matikan' : 'Aktifkan'}</button>${RILIS.atur === r.id ? formSasaran(r) : ''}</div>`).join('')}</div>` : '<div class="kosong">Belum ada rilis. Unggah rilis.json lewat kartu Unggah rilis baru.</div>';
   const unggah = `<form class="isi-kartu rilis-form" id="formRilis">
       <label class="unggah-zona"><input type="file" name="berkas" accept=".json,application/json" required><span class="unggah-ik">${ik('plus')}</span><b data-nama-berkas>Pilih berkas rilis.json</b><small>Dibuat Tim KGK untuk setiap versi aplikasi</small></label>
       <label class="isian">Catatan untuk klinik (opsional)<input name="catatan" maxlength="300" placeholder="mis. Perbaikan tampilan & tombol baru"></label>
@@ -791,6 +792,7 @@ function isiRilis() {
   const tabs = [
     ['daftar', 'Daftar rilis|Daftar', d.length, kartu('server', 'Daftar rilis', daftar, '', 'tegas')],
     ['pemasang', 'Halaman Pemasangan|Pemasang', p && nP >= 70 ? '!' : '', `<div class="rilis-grid">${kartu('web', 'Halaman Pemasangan', pemasang)}${kartuBatasPemasang() || '<div></div>'}</div>`],
+    ['versi', 'Versi klinik|Klinik', S.klinik.filter((k) => { const r = rilisUntuk(k); return k.instalasi_id && r && k.versi && bandingVersi(r.versi, k.versi) > 0; }).length || '', kartu('klinik', 'Versi tiap klinik', isiVersiKlinik(), '', 'tegas')],
     ['unggah', 'Unggah rilis baru|Unggah', '', `<div class="rilis-satu">${kartu('plus', 'Unggah rilis baru', unggah)}</div>`]
   ];
   if (!tabs.some(([k]) => k === RILIS_TAB)) RILIS_TAB = 'daftar';
@@ -815,6 +817,48 @@ function kartuBatasPemasang() {
       <small class="redup">${Number(p.baru_30hari || 0)} akun baru dalam 30 hari${p.terakhir ? ' · terakhir dibuka: ' + relatif(p.terakhir) : ''}. Dihitung sejak Pemasang V1.5. Angka resmi ada di Google Cloud › Google Auth Platform › Audience.</small></div>`;
   return kartu('perisai', 'Batas pengguna Google', isi);
 }
+// V1.7.26: sasaran rilis (semua klinik / klinik tertentu) dan mode otomatis 02.00, plus versi tiap klinik.
+const bandingVersi = (a, b) => { const x = String(a || '').replace(/^V/, '').split('.').map(Number), y = String(b || '').replace(/^V/, '').split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+function formSasaran(r) {
+  const pilih = new Set(r.klinik || []), daftar = S.klinik.filter((k) => (k.produk || 'kgk-basic') === (r.produk || 'kgk-basic'));
+  return `<form class="sasaran-form" data-sasaran="${r.id}">
+    <div class="sasaran-pilih"><label><input type="radio" name="sasaran" value="SEMUA"${r.sasaran !== 'PILIH' ? ' checked' : ''}> <b>Semua klinik</b><small>Termasuk pemasangan baru</small></label>
+      <label><input type="radio" name="sasaran" value="PILIH"${r.sasaran === 'PILIH' ? ' checked' : ''}> <b>Klinik tertentu</b><small>Uji coba dulu ke beberapa klinik</small></label></div>
+    <div class="sasaran-klinik"${r.sasaran === 'PILIH' ? '' : ' hidden'}>${daftar.length ? daftar.map((k) => `<label><input type="checkbox" name="klinik" value="${esc(k.id)}"${pilih.has(k.id) ? ' checked' : ''}> <span>${esc(k.nama)}<small>${esc(k.versi || 'Belum aktif')}</small></span></label>`).join('') : '<small class="redup">Belum ada klinik untuk produk ini.</small>'}</div>
+    <label class="sasaran-oto"><input type="checkbox" name="otomatis"${r.otomatis ? ' checked' : ''}> <span><b>Perbarui otomatis pukul 02.00</b><small>Aplikasi klinik memperbarui sendiri malam hari. Tanpa centang, Pemilik klinik menekan Perbarui sekarang.</small></span></label>
+    <div class="baris-tombol"><button type="submit" class="btn btn-utama kecil">${ik('centang')}Simpan sasaran</button><button type="button" class="btn btn-garis kecil" data-rilis-atur="${r.id}">Batal</button></div></form>`;
+}
+function rilisUntuk(k) {
+  return (RILIS.daftar || []).filter((r) => r.aktif && (r.produk || 'kgk-basic') === (k.produk || 'kgk-basic') && (r.sasaran !== 'PILIH' || (r.klinik || []).includes(k.id)))
+    .sort((a, b) => new Date(b.dibuat_pada) - new Date(a.dibuat_pada))[0] || null;
+}
+function isiVersiKlinik() {
+  const baris = S.klinik.map((k) => {
+    const r = rilisUntuk(k), v = k.versi || '';
+    const st = !k.instalasi_id ? ['abu', 'Belum aktif'] : !r ? ['abu', 'Tidak ada rilis'] : !v ? ['kuning', 'Belum lapor'] : bandingVersi(r.versi, v) > 0 ? ['kuning', 'Perlu update'] : ['hijau', 'Terbaru'];
+    return { k, r, v, st };
+  });
+  const perlu = baris.filter((b) => b.st[1] === 'Perlu update').length;
+  if (!baris.length) return '<div class="kosong">Belum ada klinik.</div>';
+  return `<div class="isi-kartu"><small class="redup">${perlu ? perlu + ' klinik belum memakai versi untuknya.' : 'Semua klinik aktif sudah memakai versi untuknya.'} Versi terpasang dari laporan harian aplikasi (07.00) atau setelah pembaruan.</small></div>
+    <div class="gulir"><table><thead><tr><th class="kiri">Klinik</th><th>Terpasang</th><th>Versi untuknya</th><th>Lapor terakhir</th><th>Status</th></tr></thead><tbody>${baris.map(({ k, r, v, st }) => `<tr class="klik" data-ke="#klinik/${esc(k.id)}"><td class="kiri"><b>${esc(k.nama)}</b><small>${esc(k.kota || '—')} · terpasang ${esc(v || '—')}</small></td><td>${esc(v || '—')}</td><td>${r ? esc(r.versi) + (r.otomatis ? ' <small>(otomatis)</small>' : '') : '—'}</td><td>${k.lapor_terakhir ? relatif(k.lapor_terakhir) : '—'}</td><td><span class="chip ${st[0]}">${st[1]}</span></td></tr>`).join('')}</tbody></table></div>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rilis-atur]'); if (!b) return;
+  const id = Number(b.dataset.rilisAtur); RILIS.atur = RILIS.atur === id ? null : id; gambarRilis();
+});
+document.addEventListener('change', (e) => {
+  const f = e.target.closest('.sasaran-form'); if (!f || e.target.name !== 'sasaran') return;
+  f.querySelector('.sasaran-klinik').hidden = e.target.value !== 'PILIH';
+});
+document.addEventListener('submit', async (e) => {
+  const f = e.target; if (!f.matches('.sasaran-form')) return;
+  e.preventDefault();
+  const id = Number(f.dataset.sasaran), sasaran = f.elements.sasaran.value, klinik = [...f.querySelectorAll('input[name=klinik]:checked')].map((x) => x.value), oto = f.elements.otomatis.checked;
+  if (sasaran === 'PILIH' && !klinik.length) return toast('Pilih minimal satu klinik.', true);
+  if (DEMO) { const r = RILIS.daftar.find((x) => x.id === id); Object.assign(r, { sasaran, klinik: sasaran === 'PILIH' ? klinik : [], otomatis: oto }); RILIS.atur = null; gambarRilis(); return toast('Mode demo: sasaran tidak disimpan.'); }
+  try { RILIS.daftar = await rpc('admin_rilis_sasaran', { p_rilis: id, p_sasaran: sasaran, p_klinik: sasaran === 'PILIH' ? klinik : [], p_otomatis: oto }); RILIS.atur = null; gambarRilis(); toast('Sasaran rilis disimpan.'); } catch (er) { toast(er.message, true); }
+});
 function halRilis() {
   if (!pemilik()) return '<div class="kosong">Menu ini khusus Pemilik portal.</div>';
   muatRilis();
@@ -827,7 +871,7 @@ document.addEventListener('change', (e) => {
 });
 const gambarRilis = () => { const el = $('#isiRilis'); if (el) el.innerHTML = isiRilis(); };
 async function muatRilis() {
-  if (DEMO) { RILIS = { daftar: [{ id: 1, produk: 'kgk-basic', versi: 'V1.6.711.148', catatan: 'Contoh rilis demo', aktif: true, dibuat_pada: new Date().toISOString(), berkas: 91, ukuran_kb: 6205 }], url: 'https://script.google.com/macros/s/CONTOH-PEMASANG/exec' , pengguna: { jumlah: 12, batas: 100, baru_30hari: 12, terakhir: new Date().toISOString() } }; return setTimeout(gambarRilis); }
+  if (DEMO) { RILIS = { daftar: [{ id: 2, produk: 'kgk-basic', versi: 'V1.6.711.152', catatan: 'Uji coba pembaruan dari aplikasi', aktif: true, dibuat_pada: new Date().toISOString(), berkas: 92, ukuran_kb: 6215, sasaran: 'PILIH', klinik: S.klinik.slice(0, 1).map((k) => k.id), otomatis: false }, { id: 1, produk: 'kgk-basic', versi: 'V1.6.711.148', catatan: 'Contoh rilis demo', aktif: true, dibuat_pada: new Date(Date.now() - 864e5).toISOString(), berkas: 91, ukuran_kb: 6205, sasaran: 'SEMUA', klinik: [], otomatis: true }], url: 'https://script.google.com/macros/s/CONTOH-PEMASANG/exec' , pengguna: { jumlah: 12, batas: 100, baru_30hari: 12, terakhir: new Date().toISOString() } }; return setTimeout(gambarRilis); }
   try {
     const [a, b, c] = await Promise.all([sb.rpc('admin_rilis'), sb.rpc('rilis_info', { p_produk: 'kgk-basic' }), sb.rpc('admin_pengguna_pemasang')]);
     const jumlah = (RILIS && RILIS.jumlah) || {};
