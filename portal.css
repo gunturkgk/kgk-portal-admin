@@ -1406,3 +1406,10 @@ td.angka,th.angka{text-align:right;font-variant-numeric:tabular-nums}
 .mt-hasil{margin:8px 0 0;font-size:13px;min-height:1em}
 .teks-hijau{color:var(--hijau)}
 .mt-rahasia::-ms-reveal,.mt-rahasia::-ms-clear{display:none}
+/* V1.7.48: peta klinik, label */
+.kl-peta-bungkus{display:flex;flex-direction:column;gap:8px;padding:4px 16px 16px}
+@media (max-width:720px){.kl-peta-bungkus{padding:4px 10px 14px}}
+.kl-peta{height:min(62vh,520px);min-height:320px;border-radius:14px;overflow:hidden;border:1px solid var(--garis,#dbe3ec);background:#eef3f8;z-index:0}
+.kl-peta .kosong{height:100%;display:flex;align-items:center;justify-content:center;gap:8px}
+.kl-chip .chip svg{width:13px;height:13px}
+.kl-alat [data-kl-csv]{white-space:nowrap}
