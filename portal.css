@@ -1392,3 +1392,16 @@ td.angka,th.angka{text-align:right;font-variant-numeric:tabular-nums}
 .riw-paket{font-weight:700;color:var(--teks);font-size:13.5px}
 .riw-masa{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--teks)}.riw-masa svg{width:15px;height:15px;flex:none;color:var(--redup)}
 .riw-isi small{color:var(--redup);font-size:12px;overflow-wrap:anywhere}
+
+/* V1.7.45: bayar otomatis (Midtrans) */
+.mt-kartu{border-color:color-mix(in srgb,var(--brand) 35%,var(--garis))}
+.mt-kartu .mk-kepala{flex-wrap:wrap}
+.mt-info{margin:0 0 12px;font-size:13.5px;line-height:1.55;color:var(--teks)}
+.mt-saklar .mt-cek{display:flex;align-items:center;gap:8px;min-height:42px;font-size:14px}
+.mt-saklar input[type=checkbox]{width:18px;height:18px;flex:none}
+.mt-notif{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;margin:12px 0;padding:12px;border:1px dashed var(--garis-kuat);border-radius:12px;background:var(--biru-l)}
+.mt-notif .lbl-ik{grid-column:1/-1;font-weight:700;font-size:13px}
+.mt-notif code{font-size:12.5px;overflow-wrap:anywhere;color:var(--brand);min-width:0}
+.mt-notif small{grid-column:1/-1}
+.mt-hasil{margin:8px 0 0;font-size:13px;min-height:1em}
+.teks-hijau{color:var(--hijau)}
