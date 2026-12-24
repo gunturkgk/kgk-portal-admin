@@ -4,7 +4,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1.4.4';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
-const VERSI_PORTAL = 'V1.7.39';
+const VERSI_PORTAL = 'V1.7.40';
 // supabase-js 2.49.4 disalin ke vendor/ (UMD, window.supabase) supaya tidak bergantung CDN.
 const createClient = DEMO ? null : window.supabase && window.supabase.createClient;
 if (!DEMO && !createClient) document.getElementById('isi').innerHTML = '<div class="kosong">Pustaka Supabase gagal dimuat. Muat ulang halaman.</div>';
@@ -1084,7 +1084,7 @@ document.addEventListener('click', async (e) => {
   try { const jml = (RILIS.jumlah || {})[id]; RILIS.daftar = await rpc('admin_rilis_aktif', { p_rilis: id, p_aktif: nyala, p_jumlah: jml == null ? null : jml }); gambarRilis(); toast(nyala ? 'Rilis aktif.' : 'Rilis dimatikan.'); } catch (er) { toast(er.message, true); }
 });
 // ---------------------------------------------------------------- produk (banyak aplikasi)
-const IKON_PRODUK = { gigi: 'Gigi', stetoskop: 'Stetoskop', bayi: 'Ibu & bayi', medis: 'Palang medis', otak: 'Psikologi', mata: 'Mata', jantung: 'Jantung', obat: 'Apotek & obat', lab: 'Laboratorium', gizi: 'Gizi', tulang: 'Fisioterapi', aplikasi: 'Aplikasi' };
+const IKON_PRODUK = { gigi: 'Gigi', stetoskop: 'Stetoskop', bayi: 'Ibu & bayi', medis: 'Palang medis', otak: 'Psikologi', mata: 'Mata', jantung: 'Jantung', obat: 'Apotek & obat', lab: 'Laboratorium', gizi: 'Gizi', tulang: 'Fisioterapi', sikat: 'Terapis gigi', aplikasi: 'Aplikasi' };
 const SVG_PRODUK = {
   gigi: '<path d="M7 3c-2.5 0-4 2-4 4.5 0 2 .8 3.4 1.4 5 .6 1.8.8 4 1.4 6.2.4 1.6 1 2.3 1.7 2.3 1.2 0 1.3-2.2 1.8-4 .4-1.4.9-2.2 2.7-2.2s2.3.8 2.7 2.2c.5 1.8.6 4 1.8 4 .7 0 1.3-.7 1.7-2.3.6-2.2.8-4.4 1.4-6.2.6-1.6 1.4-3 1.4-5C21 5 19.5 3 17 3c-2 0-3 1-5 1S9 3 7 3Z"/>',
   stetoskop: '<path d="M5 3v6a5 5 0 0 0 10 0V3"/><path d="M10 14v2a5 5 0 0 0 10 0v-3"/><circle cx="20" cy="11" r="2"/>',
@@ -1098,6 +1098,7 @@ const SVG_PRODUK = {
   lab: '<path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21.5h11.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M7 15h10"/>',
   gizi: '<path d="M12 7c-1-2-3-3-5-2.5C4 5.5 3 9 4 12.5 5 16.5 8 21 10.5 21c.8 0 1-.5 1.5-.5s.7.5 1.5.5c2.5 0 5.5-4.5 6.5-8.5 1-3.5 0-7-3-8C15 4 13 5 12 7Z"/><path d="M12 7c0-2 1-3.5 3-4"/>',
   tulang: '<path d="M17 10c.7.7 2.1.6 2.8-.1a2 2 0 0 0-1.4-3.4 2 2 0 0 0-3.4-1.4c-.7.7-.8 2.1-.1 2.8l-6.8 6.8c-.7-.7-2.1-.6-2.8.1a2 2 0 0 0 1.4 3.4 2 2 0 0 0 3.4 1.4c.7-.7.8-2.1.1-2.8Z"/>',
+  sikat: '<path d="M5.5 7.5c-1.75 0-2.8 1.4-2.8 3.15 0 1.4 .56 2.38 .98 3.5 .42 1.26 .56 2.8 .98 4.34 .28 1.12 .7 1.61 1.19 1.61 .84 0 .91-1.54 1.26-2.8 .28-.98 .63-1.54 1.89-1.54s1.61 .56 1.89 1.54c.35 1.26 .42 2.8 1.26 2.8 .49 0 .91-.49 1.19-1.61 .42-1.54 .56-3.08 .98-4.34 .42-1.12 .98-2.1 .98-3.5C15.3 8.9 14.25 7.5 12.5 7.5c-1.4 0-2.1 .7-3.5 .7S6.9 7.5 5.5 7.5Z"/><path d="M20 11v10.5"/><rect x="18.5" y="2" width="3" height="9" rx="1.5"/><path d="M15.5 4h3M15.5 6.5h3M15.5 9h3"/>',
 };
 const ikProduk = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG_PRODUK[n] || SVG_PRODUK.aplikasi}</svg>`;
 const STATUS_PRODUK = { TERSEDIA: ['hijau', 'Dijual'], SEGERA: ['kuning', 'Segera hadir'], SEMBUNYI: ['abu', 'Disembunyikan'] };
