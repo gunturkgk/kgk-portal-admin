@@ -82,7 +82,7 @@ async function tes(token: string) {
   await rpc('admin_status_midtrans', {}, token);
   const k: Konfig = await rpc('midtrans_konfig_', {});
   if (!k.server_key) return json({ ok: false, pesan: 'Server Key belum diisi.' });
-  if (k.produksi === k.server_key.startsWith('SB-')) {
+  if (/Mid-server-/.test(k.server_key) && k.produksi === k.server_key.startsWith('SB-')) {
     return json({ ok: false, pesan: k.produksi ? 'Mode Produksi tapi kunci yang tersimpan kunci Sandbox (diawali SB-).' : 'Mode Uji coba (Sandbox) tapi kunci yang tersimpan kunci Produksi.' });
   }
   // Order yang pasti tidak ada: 404 berarti kunci diterima, 401 berarti kunci salah.
