@@ -810,3 +810,13 @@ dialog.pilih-wa .pw-op button[data-pw="bisnis"] .pw-ik{background:#128c4a}
 dialog.pilih-wa .pw-op button[data-pw="web"] .pw-ik{background:#0f766e}
 dialog.pilih-wa .pw-op b{display:block;font-size:14.5px}
 dialog.pilih-wa .pw-op small{font-size:12px;color:#64748b}
+/* Logo WhatsApp asli */
+svg.ik-wa{fill:currentColor!important;stroke:none!important}
+.btn-garis svg.ik-wa,.btn-kaca svg.ik-wa,.pil-garis svg.ik-wa,.btn-putih svg.ik-wa,.judul .ik svg.ik-wa,.lbl-ik svg.ik-wa{color:#25d366}
+.btn-utama svg.ik-wa{color:#fff}
+svg.ik-wa .ik-wa-b{fill:#fff;stroke:#128c4a;stroke-width:1}
+svg.ik-wa .ik-wa-bt{fill:#128c4a;font:800 7px system-ui,sans-serif}
+dialog.pilih-wa .pw-op .pw-ik svg.ik-wa{width:24px;height:24px;color:#fff}
+dialog.pilih-wa header .pw-ik svg.ik-wa{width:24px;height:24px;color:#fff}
+a.btn-utama[href^="https://wa.me/"]{background:#25d366;border-color:#25d366;color:#fff}
+a.btn-utama[href^="https://wa.me/"]:hover{background:#1ebe5b}

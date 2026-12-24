@@ -57,7 +57,10 @@ const P = {
   kotak: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
   masuk: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
 };
-const ik = (n, cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" class="${cls}">${P[n] || ''}</svg>`;
+// Logo WhatsApp asli (isi penuh), dipakai di semua tombol WA.
+const LOGO_WA = 'M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.2-.2-.5-.3Z';
+const ikWa = (bisnis = false, cls = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" class="ik-wa ${cls}"><path d="${LOGO_WA}"/>${bisnis ? '<circle cx="18.6" cy="18.6" r="5.2" class="ik-wa-b"/><text x="18.6" y="21.1" text-anchor="middle" class="ik-wa-bt">B</text>' : ''}</svg>`;
+const ik = (n, cls = '') => n === 'wa' ? ikWa(false, cls) : `<svg viewBox="0 0 24 24" aria-hidden="true" class="${cls}">${P[n] || ''}</svg>`;
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------------------------------------------------------------- tema & pengaturan
@@ -98,7 +101,7 @@ const MENU_DASAR = [
   { kunci: 'produk', ikon: 'kotak', label: 'Produk', pemilik: true },
   { kunci: 'rilis', ikon: 'server', label: 'Rilis Aplikasi', pemilik: true },
   { kunci: 'demo', ikon: 'mata', label: 'Pengunjung Demo' },
-  { kunci: 'tiket', ikon: 'wa', label: 'Tiket Bantuan' },
+  { kunci: 'tiket', ikon: 'surat', label: 'Tiket Bantuan' },
   { kunci: 'bantuan', ikon: 'perisai', label: 'Akses Bantuan', pemilik: true },
   { kunci: 'tim', ikon: 'tim', label: 'Tim', atur: true },
   { kunci: 'pengaturan', ikon: 'atur', label: 'Pengaturan', atur: true, pemilik: true },
@@ -248,7 +251,7 @@ function peringatan() {
   const db = demoBaru();
   if (db.length) w.push({ jenis: 'biru', ik: 'mata', judul: 'Pengunjung demo baru', teks: db.length === 1 ? `${db[0].nama}${db[0].kota ? ' (' + db[0].kota + ')' : ''} mencoba demo dan belum dihubungi` : `${db.length} orang mencoba demo dan belum dihubungi`, ke: '#demo', tombol: 'Hubungi' });
   const tb = tiketBaru();
-  if (tb.length) w.push({ jenis: 'biru', ik: 'wa', judul: 'Tiket Bantuan baru', teks: tb.length === 1 ? `${tb[0].klinik || namaKlinik(tb[0].klinik_id)}: ${tb[0].judul}` : `${tb.length} tiket dari klinik menunggu dibalas`, ke: '#tiket', tombol: 'Balas' });
+  if (tb.length) w.push({ jenis: 'biru', ik: 'surat', judul: 'Tiket Bantuan baru', teks: tb.length === 1 ? `${tb[0].klinik || namaKlinik(tb[0].klinik_id)}: ${tb[0].judul}` : `${tb.length} tiket dari klinik menunggu dibalas`, ke: '#tiket', tombol: 'Balas' });
   for (const k of S.klinik) {
     if (k.buka_luar_kota_7h > 0) w.push({ jenis: 'merah', ik: 'pin', judul: 'Peringatan Lokasi', teks: `${k.nama} terdaftar di ${k.kota}, tapi aplikasinya dibuka dari ${k.kota_buka_terakhir} ${k.buka_luar_kota_7h} kali minggu ini`, ke: '#klinik/' + k.id, tombol: 'Periksa' });
     const sisa = hariLagi(k.aktif_sampai);
@@ -285,7 +288,7 @@ function aksiKlinik(k) {
   const t = [];
   if (wa) t.push(`<a class="btn btn-garis kecil" target="_blank" rel="noopener" href="https://wa.me/${esc(wa)}">${ik('wa')}WhatsApp</a>`);
   let r = null; try { r = rilisUntuk(k); } catch { r = null; }
-  if (r && k.versi && bandingVersi(r.versi, k.versi) > 0 && pemilik()) t.push(wa ? `<a class="btn btn-garis kecil" target="_blank" rel="noopener" data-ingatkan="${esc(k.id)}" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent(pesanUpdate(k, r))}">${ik('atas')}Ingatkan update</a>` : `<button type="button" class="btn btn-garis kecil" data-ingatkan="${esc(k.id)}">${ik('atas')}Ingatkan update</button>`);
+  if (r && k.versi && bandingVersi(r.versi, k.versi) > 0 && pemilik()) t.push(wa ? `<a class="btn btn-garis kecil" target="_blank" rel="noopener" data-ingatkan="${esc(k.id)}" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent(pesanUpdate(k, r))}">${ik('wa')}Ingatkan update</a>` : `<button type="button" class="btn btn-garis kecil" data-ingatkan="${esc(k.id)}">${ik('atas')}Ingatkan update</button>`);
   if (aktif) t.push(`<a class="btn btn-garis kecil" href="#bantuan">${ik('perisai')}Masuk</a>`);
   else if (k.instalasi_id && pemilik()) t.push(`<button type="button" class="btn btn-garis kecil" data-minta-bantuan="${esc(k.id)}">${ik('perisai')}${k.minta_bantuan_pada ? 'Menunggu izin' : 'Minta akses'}</button>`);
   return t.length ? `<span class="baris-tombol aksi-versi aksi-klinik">${t.join('')}</span>` : '';
@@ -540,7 +543,7 @@ function isiTiket() {
     const st = STATUS_TIKET[t.status] || ['abu', t.status], buka = TIKET_BUKA === t.id;
     const chat = buka ? `<div class="tiket-chat">${(t.pesan || []).map((m) => `<div class="gelembung ${m.dari === 'ADMIN' ? 'admin' : 'klinik'}"><small>${esc(m.nama || (m.dari === 'ADMIN' ? 'Tim KGK' : 'Klinik'))} · ${tglJam(m.dibuat_pada)}</small>${esc(m.isi).replace(/\n/g, '<br>')}</div>`).join('')}</div>
       <form class="tiket-balas" data-tiket="${esc(t.id)}"><label class="isian">Balasan untuk klinik<textarea name="isi" rows="3" maxlength="2000" placeholder="Tulis jawaban. Jangan minta data pasien lewat tiket."></textarea></label>
-      <div class="baris-tombol"><button class="btn btn-utama" type="submit">${ik('wa')}Kirim balasan</button>${t.status !== 'SELESAI' ? `<button class="btn btn-garis" type="button" data-tiket-selesai="${esc(t.id)}">${ik('centang')}Tandai selesai</button>` : ''}${S.bantuan.some((b) => b.klinik_id === t.klinik_id) ? `<a class="btn btn-garis" href="#bantuan">${ik('perisai')}Akses Bantuan aktif</a>` : ''}</div></form>` : '';
+      <div class="baris-tombol"><button class="btn btn-utama" type="submit">${ik('kanan')}Kirim balasan</button>${t.status !== 'SELESAI' ? `<button class="btn btn-garis" type="button" data-tiket-selesai="${esc(t.id)}">${ik('centang')}Tandai selesai</button>` : ''}${S.bantuan.some((b) => b.klinik_id === t.klinik_id) ? `<a class="btn btn-garis" href="#bantuan">${ik('perisai')}Akses Bantuan aktif</a>` : ''}</div></form>` : '';
     return `<div class="tiket-item${buka ? ' buka' : ''}"><button type="button" class="tiket-kepala" data-tiket-buka="${esc(t.id)}" aria-expanded="${buka}"><span><b>${esc(t.judul)}${t.belum_dibaca ? ' <i class="titik-baru" title="Belum dibaca"></i>' : ''}</b><small>${esc(t.klinik || namaKlinik(t.klinik_id))} · ${esc(KATEGORI_TIKET[t.kategori] || t.kategori)} · ${esc(t.nomor)} · ${relatif(t.diubah_pada || t.dibuat_pada)}</small></span><span class="chip ${st[0]}">${st[1]}</span></button>${chat}</div>`;
   }).join('');
 }
@@ -600,7 +603,7 @@ function halTiket() {
   const d = S.tiket || [], aktif = d.filter((t) => t.status !== 'SELESAI').length;
   const pil = [['AKTIF', `Perlu ditangani (${aktif})`], ['SEMUA', `Semua (${d.length})`], ['SELESAI', 'Selesai']].map(([k, l]) => `<button type="button" class="pil-garis${TIKET_SARING === k ? ' aktif' : ''}" data-tiket-saring="${k}">${esc(l)}</button>`).join('');
   return hero({ judul: 'Tiket Bantuan', sub: 'Pesan dari klinik lewat menu Hubungi Tim KGK di aplikasi. Isinya hanya keluhan, tanpa data pasien.' }) +
-    kartu('wa', 'Kotak masuk', `<div id="isiTiket">${isiTiket()}</div>`, `<span class="bar-tiket">${pil}</span>`, 'tegas');
+    kartu('surat', 'Kotak masuk', `<div id="isiTiket">${isiTiket()}</div>`, `<span class="bar-tiket">${pil}</span>`, 'tegas');
 }
 async function muatTiketLagi() {
   if (DEMO) return;
@@ -1725,7 +1728,7 @@ function pilihWa(phone, text) {
   const opsi = [['biasa', 'WhatsApp', 'Aplikasi WhatsApp biasa'], ['bisnis', 'WhatsApp Business', WA_ANDROID ? 'Aplikasi WA Business' : 'Aplikasi WA (Business/desktop)'], ['web', 'WhatsApp Web', 'Buka di browser']];
   const d = document.createElement('dialog'); d.className = 'pilih-wa'; d.setAttribute('aria-label', 'Kirim lewat WhatsApp');
   d.innerHTML = `<header><span class="pw-ik">${ik('wa')}</span><div><b>Kirim lewat</b><small>Ke +${esc(phone)}</small></div><button type="button" class="pw-x" data-pw-x aria-label="Tutup">×</button></header>
-    <div class="pw-op">${opsi.map(([k, j, s]) => `<button type="button" data-pw="${k}"${k === akhir ? ' data-akhir' : ''}><span class="pw-ik">${ik('wa')}</span><span><b>${j}</b><small>${s}</small></span></button>`).join('')}</div>`;
+    <div class="pw-op">${opsi.map(([k, j, s]) => `<button type="button" data-pw="${k}"${k === akhir ? ' data-akhir' : ''}><span class="pw-ik">${ikWa(k === 'bisnis')}</span><span><b>${j}</b><small>${s}</small></span></button>`).join('')}</div>`;
   document.body.append(d);
   const tutup = () => { d.close(); d.remove(); };
   d.addEventListener('click', (ev) => {
