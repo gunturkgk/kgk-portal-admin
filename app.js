@@ -4,7 +4,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1.4.4';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
-const VERSI_PORTAL = 'V1.7.41';
+const VERSI_PORTAL = 'V1.7.42';
 // supabase-js 2.49.4 disalin ke vendor/ (UMD, window.supabase) supaya tidak bergantung CDN.
 const createClient = DEMO ? null : window.supabase && window.supabase.createClient;
 if (!DEMO && !createClient) document.getElementById('isi').innerHTML = '<div class="kosong">Pustaka Supabase gagal dimuat. Muat ulang halaman.</div>';
@@ -351,6 +351,7 @@ function hero({ judul, sub, tombol = '', kpi = '' }) {
 const tileKpi = (ikon, nilai, label, tambahan = '') => `<div><span class="ik">${ik(ikon)}</span><div style="min-width:0"><b>${nilai}</b><span>${esc(label)}${tambahan ? `<span class="lg"> ${esc(tambahan)}</span>` : ''}</span></div></div>`;
 
 function halRingkasan() {
+  if (!RILIS) muatRilis().then(() => { if (/^#(beranda|ringkasan)?$/.test(location.hash)) router(); }).catch(() => {});
   const aktif = S.klinik.filter((k) => k.instalasi_id && k.status_lisensi !== 'DICABUT').length;
   const bulanIni = fmt(Date.now(), { year: 'numeric', month: '2-digit' });
   const pendapatan = S.pesanan.filter((p) => p.status === 'LUNAS' && fmt(p.lunas_pada, { year: 'numeric', month: '2-digit' }) === bulanIni).reduce((a, p) => a + p.harga_rp, 0);
@@ -362,7 +363,7 @@ function halRingkasan() {
     sub: `Portal Bisnis · ${aktif} klinik aktif, ${menunggu} pesanan menunggu dicek.`,
     tombol: `<a class="btn btn-putih" href="#pesanan">${ik('plus')}<span>Buat Kode<span class="lg"> Aktivasi</span></span></a><a class="btn btn-kaca" href="#pesanan">${ik('uang')}<span><span class="lg">Cek </span>Pembayaran</span></a>${pemilik() ? `<a class="btn btn-kaca" href="#bantuan">${ik('perisai')}<span><span class="lg">Akses </span>Bantuan</span></a>` : ''}`,
     kpi: tileKpi('klinik', aktif, 'Klinik Aktif') + tileKpi('uang', `<span class="rp-penuh">${rp(pendapatan)}</span><span class="rp-ringkas">${rpRingkas(pendapatan)}</span>`, 'Pendapatan', 'Bulan Ini') + tileKpi('pesanan', menunggu, 'Pesanan', 'Baru') + tileKpi('kunci', kodeBelum, 'Kode Siap', 'Pakai'),
-  }) + peringatan().map(strip).join('') + panelKuota() + kartu('klinik', 'Klinik Terbaru', tabelKlinik(S.klinik.slice(0, 6)), `<a class="pil-garis" href="#klinik">Semua ${S.klinik.length} klinik</a>`, 'tegas');
+  }) + peringatan().map(strip).join('') + panelKuota() + kartu('klinik', 'Klinik Terbaru', S.klinik.length ? `<div class="kl-grid kl-grid-beranda">${S.klinik.slice(0, 6).map(kartuKlinik).join('')}</div>` : tabelKlinik([]), `<a class="pil-garis" href="#klinik">Semua ${S.klinik.length} klinik</a>`, 'tegas');
 }
 
 // V1.7.41: Klinik Pelanggan ditata ulang: ringkasan, cari & saring, kartu klinik (otomatis di layar < 900 px), atau tabel.
@@ -423,7 +424,7 @@ function kartuKlinik(k) {
     <div class="kl-atas"><span class="kl-ikon">${ikProduk(pr.ikon || 'gigi')}</span><div class="kl-nama"><b>${esc(k.nama)}</b><small>${esc(k.nama_pemilik || '—')} · ${esc(k.kota || '—')}</small></div><span class="kl-dot ${i.sehat}" title="${esc(i.alasan.length ? 'Perlu dicek: ' + i.alasan.join(', ') : k.instalasi_id ? 'Sehat' : 'Belum diaktifkan')}"></span></div>
     <div class="kl-chip">${produk(k)}${statusChip(k)}</div>
     ${masa}
-    <div class="kl-info"><div><span>Versi</span><b>${esc(k.versi || '—')}</b>${k.versi ? (i.baru ? `<span class="chip kuning">${ik('atas')}Ada ${esc(i.baru)}</span>` : '<span class="chip hijau">Terbaru</span>') : ''}</div><div><span>Lapor terakhir</span><b class="${i.telat ? 'teks-merah' : ''}">${k.instalasi_id ? relatif(k.lapor_terakhir) : 'Belum aktif'}</b></div></div>
+    <div class="kl-info"><div><span>Versi</span><b>${esc(k.versi || '—')}</b>${k.versi && RILIS && RILIS.daftar ? (i.baru ? `<span class="chip kuning">${ik('atas')}Ada ${esc(i.baru)}</span>` : '<span class="chip hijau">Terbaru</span>') : ''}</div><div><span>Lapor terakhir</span><b class="${i.telat ? 'teks-merah' : ''}">${k.instalasi_id ? relatif(k.lapor_terakhir) : 'Belum aktif'}</b></div></div>
     <div class="kl-aksi">${aksi}${tagihan}<a class="btn btn-garis kecil kl-detail" href="#klinik/${esc(k.id)}">Detail${ik('kanan')}</a></div>
   </article>`;
 }
@@ -471,9 +472,18 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-kl-tampilan]');
   if (t) { KL.tampilan = t.dataset.klTampilan; try { localStorage.setItem('kgk-portal-klinik-tampilan', KL.tampilan); } catch {} document.querySelectorAll('[data-kl-tampilan]').forEach((b) => { const on = b === t; b.classList.toggle('aktif', on); b.setAttribute('aria-pressed', on); }); gambarDaftarKlinik(); }
 });
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-tab-kl]'); if (!t) return;
+  TAB_DETAIL = t.dataset.tabKl;
+  document.querySelectorAll('[data-tab-kl]').forEach((b) => b.setAttribute('aria-selected', String(b === t)));
+  document.querySelectorAll('[data-panel-kl]').forEach((p) => (p.hidden = p.dataset.panelKl !== TAB_DETAIL));
+});
 document.addEventListener('keydown', (e) => { const c = e.target.closest && e.target.closest('.kl-kartu[data-ke]'); if (c && e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); location.hash = c.dataset.ke; } });
 
+let TAB_DETAIL = 'ringkas', TAB_DETAIL_ID = '';
 async function halDetail(id) {
+  if (TAB_DETAIL_ID !== id) { TAB_DETAIL = 'ringkas'; TAB_DETAIL_ID = id; }
+  if (!RILIS) muatRilis().then(() => { if (location.hash === '#klinik/' + id) router(); }).catch(() => {});
   const k = S.klinik.find((x) => x.id === id);
   if (!k) return '<div class="kosong">Klinik tidak ditemukan.</div>';
   let audit = S.audit.filter((a) => a.klinik_id === id);
@@ -490,7 +500,7 @@ async function halDetail(id) {
   const stripK = k.paket === 'DEMO' && k.aktif_sampai ? stripTg(sisa != null && sisa < 0 ? 'merah' : 'kuning', 'jam', sisa != null && sisa < 0 ? 'Masa coba sudah habis' : 'Masa coba', `Berakhir ${tgl(k.aktif_sampai)}${sisa != null && sisa >= 0 ? ' (' + sisa + ' hari lagi)' : ''}. Aplikasi tidak dikunci. Hubungi Pemilik lalu buat tagihan pembelian.`)
     : k.paket === 'LITE' && upK ? stripTg('biru', 'bintang', 'Tawarkan upgrade ke Premium', `Klinik Lite mendapat potongan ${upK.jenis === 'PERSEN' ? upK.nilai + '%' : rp(upK.nilai)} saat pindah ke paket langganan.`)
     : sisa != null && sisa <= 7 && k.paket === 'PREMIUM' ? stripTg('kuning', 'jam', 'Langganan hampir habis', `Premium berakhir ${tgl(k.aktif_sampai)}. Buat tagihan perpanjangan dan kirim lewat WA.`) : '';
-  const tombol = `${tagihanBtn('btn-kaca')}${k.whatsapp ? `<a class="btn btn-kaca" target="_blank" rel="noopener" href="https://wa.me/${esc(k.whatsapp)}">${ik('wa')}WhatsApp</a>` : ''}${bantuan ? `<a class="btn btn-putih" href="#bantuan">${ik('perisai')}Masuk sebagai Super Admin</a>` : k.instalasi_id && pemilik() ? `<button type="button" class="btn btn-kaca" data-minta-bantuan="${esc(k.id)}">${ik('perisai')}${k.minta_bantuan_pada ? 'Menunggu izin Pemilik' : 'Minta Akses Bantuan'}</button>` : ''}`;
+  const tombol = `${tagihanBtn('btn-kaca')}${k.whatsapp ? `<a class="btn btn-kaca" target="_blank" rel="noopener" href="https://wa.me/${esc(k.whatsapp)}">${ik('wa')}WhatsApp</a>` : ''}${bantuan ? `<a class="btn btn-putih" href="#bantuan">${ik('perisai')}Masuk<span class="lg"> sebagai Super Admin</span></a>` : k.instalasi_id && pemilik() ? `<button type="button" class="btn btn-kaca" data-minta-bantuan="${esc(k.id)}">${ik('perisai')}${k.minta_bantuan_pada ? 'Menunggu izin Pemilik' : 'Minta Akses Bantuan'}</button>` : ''}`;
   const lokasi = `<div class="isi-kartu"><div class="data-grid"><span>Alamat aktivasi</span><b>${esc(k.alamat || k.kota || '—')}</b><span>Dibuka dari</span><b style="color:${k.buka_luar_kota_7h ? 'var(--merah)' : 'inherit'}">${esc(k.kota_buka_terakhir || '—')}${k.buka_luar_kota_7h ? ` · ${k.buka_luar_kota_7h} kali minggu ini` : ''}</b></div><p style="font-size:12px;color:var(--redup);margin:12px 0 0;display:flex;gap:8px">${ik('peringatan')}Perkiraan dari alamat internet bisa meleset satu kota. Pakai sebagai tanda waspada, lalu tanyakan ke Pemilik.</p></div>`;
   const data = `<div class="isi-kartu"><div class="data-grid"><span>ID instalasi</span><b>${esc(k.instalasi_id || 'Belum aktif')}</b><span>Pemilik</span><b>${esc(k.nama_pemilik)}</b><span>Database (Sheets)</span><b style="color:${k.db_sel_persen >= 80 ? 'var(--merah)' : 'inherit'}">${k.db_sel_persen != null ? String(k.db_sel_persen).replace('.', ',') + '% dari 10 juta sel' + (k.db_sheet ? ' · ' + k.db_sheet + ' sheet' : '') + (k.db_file_mb != null ? ' · ' + mb(k.db_file_mb) : '') : '—'}</b><span>Kuota email</span><b>${k.email_sisa ?? '—'} sisa hari ini</b><span>Google Drive</span><b>${mb(k.drive_terpakai_mb)} dari ${mb(k.drive_kuota_mb)}</b><span>WhatsApp</span><b>${k.wa_sisa != null ? k.wa_sisa.toLocaleString('id-ID') + ' kuota' : '—'}${k.wa_aktif_sampai ? ' · aktif s.d. ' + tgl(k.wa_aktif_sampai) : ''}</b><span>Trigger</span><b style="color:${k.trigger_total && k.trigger_jalan < k.trigger_total ? 'var(--merah)' : 'var(--hijau)'}">${k.trigger_total ? k.trigger_jalan + ' dari ' + k.trigger_total + ' jalan' : '—'}</b></div></div>`;
   // V1.7.25: alamat pendek kgkproduction.my.id/<nama> (dialihkan ke alamat aplikasi klinik).
@@ -500,9 +510,31 @@ async function halDetail(id) {
       <small class="redup">Huruf kecil, angka, tanda minus. Kosongkan lalu simpan untuk menghapus. Pemilik klinik juga bisa mengaturnya sendiri di aplikasi (Lisensi &amp; Bantuan KGK).</small>
       <div class="baris-tombol"><button type="submit" class="btn btn-utama">${ik('centang')}Simpan</button>${ap ? `<button type="button" class="btn btn-garis" data-salin="${esc(apUrl)}">${ik('salin')}Salin</button>` : ''}<a class="btn btn-garis" href="https://kgkproduction.my.id/domain.html" target="_blank" rel="noopener">${ik('web')}Panduan domain</a></div></form>`;
   const riwayat = audit.length ? `<div class="isi-kartu daftar">${audit.map((a) => `<div><span class="waktu">${relatif(a.waktu)}</span><span class="ik">${ik('denyut')}</span><span>${esc(a.aksi.replace(/_/g, ' ').toLowerCase())}${a.objek ? ' · ' + esc(a.objek) : ''}</span></div>`).join('')}</div>` : '<div class="kosong">Belum ada riwayat.</div>';
+  // V1.7.42: detail klinik dibagi per tab.
+  const i = infoKlinik(k), versiBaru = i.baru;
+  const pesananK = S.pesanan.filter((p) => p.klinik_id === id || (!p.klinik_id && (klinikCocok(p) || {}).id === id)).sort((a, b) => new Date(b.dibuat_pada) - new Date(a.dibuat_pada));
+  const baris = (l, v) => `<span>${l}</span><b>${v}</b>`;
+  const lisensi = `<div class="isi-kartu"><div class="data-grid">${baris('Produk', esc(namaProduk(k.produk)))}${baris('Paket', esc(jenisLisensi(k.paket)))}${baris('Status', statusChip(k))}${baris('Masa aktif', k.aktif_sampai ? `s.d. ${tgl(k.aktif_sampai)} <small class="redup">(${i.sisa < 0 ? 'lewat ' + -i.sisa + ' hari' : i.sisa + ' hari lagi'})</small>` : 'Permanen')}${baris('Pelanggan sejak', tgl(k.dibuat_pada))}</div>
+    ${k.aktif_sampai ? '<div style="margin-top:14px">' + meter(i.sisa < 0 ? 0 : Math.min(100, (i.sisa / 30) * 100), i.habis ? 'var(--merah)' : i.segera ? '#c98a00' : 'var(--hijau)') + '</div>' : ''}
+    ${pemilik() ? `<div class="baris-tombol" style="margin-top:12px">${tagihanBtn('btn-utama')}</div>` : ''}</div>`;
+  const tabelPesanan = pesananK.length ? `<div class="gulir"><table class="kl-pesanan"><thead><tr><th class="kiri">Nomor</th><th>Jenis</th><th>Paket</th><th>Harga</th><th>Status</th></tr></thead><tbody>${pesananK.map((p) => `<tr><td class="kiri"><b>${esc(p.nomor)}</b><small>${tglJam(p.dibuat_pada)}</small></td><td>${chipJenis(p) || esc(labelJenis(p, k))}</td><td>${esc(jenisLisensi(p.paket, p.periode))}</td><td>${p.harga_rp ? rp(p.harga_rp) : 'Gratis'}</td><td><span class="chip ${p.status === 'LUNAS' ? 'hijau' : p.status === 'BARU' ? 'kuning' : 'abu'}">${esc(p.status === 'LUNAS' ? 'Lunas' : p.status === 'BARU' ? 'Menunggu' : p.status)}</span></td></tr>`).join('')}</tbody></table></div>` : '<div class="kosong">Belum ada pesanan atau tagihan untuk klinik ini.</div>';
+  const kesehatan = `<div class="isi-kartu"><div class="kl-sehat ${i.sehat}"><span class="kl-dot ${i.sehat}"></span><div><b>${!k.instalasi_id ? 'Belum diaktifkan' : i.alasan.length ? 'Perlu dicek' : 'Sehat'}</b><small>${i.alasan.length ? esc(i.alasan.join(' · ')) : k.instalasi_id ? 'Versi, laporan harian, cadangan dan kuota dalam batas aman.' : 'Klinik belum memasukkan kode aktivasi.'}</small></div></div>
+    <div class="data-grid">${baris('Versi terpasang', esc(k.versi || '—'))}${baris('Versi untuk klinik ini', versiBaru ? `<span class="chip kuning">${ik('atas')}${esc(versiBaru)} tersedia</span>` : k.versi ? '<span class="chip hijau">Sudah terbaru</span>' : '—')}${baris('Lapor terakhir', `<span class="${i.telat ? 'teks-merah' : ''}">${k.instalasi_id ? relatif(k.lapor_terakhir) : 'Belum aktif'}</span>`)}${baris('Trigger otomatis', k.trigger_total ? `${k.trigger_jalan}/${k.trigger_total} jalan` : '—')}${baris('Cadangan harian', k.cadangan_ok === false ? '<span class="teks-merah">Gagal</span>' : k.cadangan_pada ? 'OK · ' + relatif(k.cadangan_pada) : '—')}</div>
+    ${aksiKlinik(k) ? `<div style="margin-top:12px">${aksiKlinik(k)}</div>` : ''}</div>`;
+  const aksesBantuan = `<div class="isi-kartu"><div class="data-grid">${baris('Status', bantuan ? `<span class="chip hijau">${ik('perisai')}Dibuka Pemilik</span>` : k.minta_bantuan_pada ? `<span class="chip kuning">${ik('jam')}Menunggu izin Pemilik</span>` : '<span class="chip abu">Tertutup</span>')}${bantuan ? baris('Berlaku sampai', tglJam(bantuan.berlaku_sampai)) + baris('Alasan', esc(bantuan.alasan || '—')) : ''}${k.minta_bantuan_pada ? baris('Diminta', relatif(k.minta_bantuan_pada)) : ''}</div>
+    <small class="redup" style="display:block;margin-top:10px">Tim KGK hanya bisa masuk ke aplikasi klinik setelah Pemilik menyalakan Akses Bantuan. Semua akses tercatat di Riwayat.</small>
+    <div class="baris-tombol" style="margin-top:12px">${bantuan ? `<a class="btn btn-utama" href="#bantuan">${ik('perisai')}Masuk lewat Akses Bantuan</a>` : k.instalasi_id && pemilik() ? `<button type="button" class="btn btn-utama" data-minta-bantuan="${esc(k.id)}">${ik('perisai')}${k.minta_bantuan_pada ? 'Kirim ulang permintaan' : 'Minta akses'}</button>` : ''}</div></div>`;
+  const TAB_KL = [['ringkas', 'Ringkasan', 'klinik'], ['lisensi', 'Lisensi & tagihan', 'uang'], ['versi', 'Versi & kesehatan', 'denyut'], ['bantuan', 'Akses bantuan', 'perisai'], ['riwayat', 'Riwayat', 'jam']];
+  const tabKl = `<div class="tab-pesan tab-toko tab-kl" role="tablist">${TAB_KL.map(([t, l, ic]) => `<button type="button" role="tab" data-tab-kl="${t}" aria-selected="${t === TAB_DETAIL}">${ik(ic)}<span>${l}</span></button>`).join('')}</div>`;
+  const panel = (t, isi) => `<div data-panel-kl="${t}"${t === TAB_DETAIL ? '' : ' hidden'}>${isi}</div>`;
   return `<a href="#klinik" style="display:inline-flex;align-items:center;gap:6px;font-weight:700">${ik('kiri')}Semua klinik</a>` + hero({ judul: esc(k.nama), sub: `${esc(k.alamat || k.kota || '')} · Pemilik ${esc(k.nama_pemilik)} · pelanggan sejak ${tgl(k.dibuat_pada)}`, tombol, kpi }) +
     stripK +
-    `<div class="grid-2"><div style="display:flex;flex-direction:column;gap:14px">${kartu('pin', 'Lokasi', lokasi)}${kartu('server', 'Data instalasi & kuota', data)}${kartu('web', 'Alamat aplikasi', alamat)}</div>${kartu('jam', 'Riwayat', riwayat)}</div>`;
+    tabKl +
+    panel('ringkas', `<div class="grid-2"><div style="display:flex;flex-direction:column;gap:14px">${kartu('pin', 'Lokasi', lokasi)}${kartu('web', 'Alamat aplikasi', alamat)}</div>${kartu('server', 'Data instalasi & kuota', data)}</div>`) +
+    panel('lisensi', `<div class="grid-2">${kartu('perisai', 'Lisensi', lisensi)}${kartu('uang', 'Pesanan & tagihan', tabelPesanan, `<span class="pil-garis" style="cursor:default">${pesananK.length}</span>`)}</div>`) +
+    panel('versi', kartu('denyut', 'Versi & kesehatan aplikasi', kesehatan)) +
+    panel('bantuan', kartu('perisai', 'Akses Bantuan', aksesBantuan)) +
+    panel('riwayat', kartu('jam', 'Riwayat', riwayat));
 }
 
 // V1.7.12: tampilkan bukti bayar dari website pada Cek Pembayaran.
