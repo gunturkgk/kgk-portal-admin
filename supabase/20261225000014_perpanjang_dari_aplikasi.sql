@@ -33,7 +33,7 @@ create or replace function public.tagihan_dari_aplikasi(p_instalasi text, p_wakt
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   ins public.instalasi := public.verifikasi_klinik_(p_instalasi, p_waktu, p_isi, p_tanda);
-  kl public.klinik; hp public.harga_paket; isi jsonb; v_kode text; wa text; em text; nomor text; jn text; ada jsonb; ps public.pesanan;
+  kl public.klinik; hp public.harga_paket; isi jsonb; v_kode text; wa text; em text; v_nomor text; jn text; ada jsonb; ps public.pesanan;
 begin
   begin isi := coalesce(nullif(p_isi, '')::jsonb, '{}'::jsonb); exception when others then isi := '{}'::jsonb; end;
   select * into kl from public.klinik where id = ins.klinik_id for update;
@@ -76,13 +76,13 @@ begin
 
   jn := case when kl.paket = 'DEMO' then 'BELI' else 'PERPANJANG' end;
   perform set_config('kgk.dari_admin', '1', true);
-  nomor := 'PSN-' || to_char(now() at time zone 'Asia/Jakarta', 'YYMMDD') || '-' || public.kode_acak_(4);
+  v_nomor := 'PSN-' || to_char(now() at time zone 'Asia/Jakarta', 'YYMMDD') || '-' || public.kode_acak_(4);
   insert into public.pesanan (nomor, nama_klinik, nama_pemilik, whatsapp, email, kota, produk, paket, periode, bulan, harga_rp, harga_normal_rp, diskon_rp, sumber, jenis, klinik_id, catatan)
-  values (nomor, kl.nama, coalesce(nullif(kl.nama_pemilik, ''), kl.nama), wa, em, kl.kota, coalesce(hp.produk, 'kgk-basic'), 'PREMIUM',
+  values (v_nomor, kl.nama, coalesce(nullif(kl.nama_pemilik, ''), kl.nama), wa, em, kl.kota, coalesce(hp.produk, 'kgk-basic'), 'PREMIUM',
           case when hp.bulan = 1 then 'BULANAN' when hp.bulan = 12 then 'TAHUNAN' else hp.bulan || '_BULAN' end,
           hp.bulan, hp.harga_rp, hp.harga_rp, 0, 'aplikasi · ' || lower(jn), jn, kl.id,
           case jn when 'PERPANJANG' then 'Perpanjangan dari aplikasi' else 'Lanjut dari masa coba (aplikasi)' end);
-  perform public.catat_('aplikasi', 'TAGIHAN_DIBUAT', kl.id, nomor, jsonb_build_object('paket', hp.kode, 'jenis', jn, 'dari', 'aplikasi'));
+  perform public.catat_('aplikasi', 'TAGIHAN_DIBUAT', kl.id, v_nomor, jsonb_build_object('paket', hp.kode, 'jenis', jn, 'dari', 'aplikasi'));
   return jsonb_build_object('ok', true, 'baru', true) || public.tagihan_terbuka_(kl.id);
 end $$;
 revoke all on function public.tagihan_dari_aplikasi(text, bigint, text, text) from public;
