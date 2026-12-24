@@ -835,6 +835,7 @@ function rilisUntuk(k) {
   return (RILIS.daftar || []).filter((r) => r.aktif && (r.produk || 'kgk-basic') === (k.produk || 'kgk-basic') && (r.sasaran !== 'PILIH' || (r.klinik || []).includes(k.id)))
     .sort((a, b) => new Date(b.dibuat_pada) - new Date(a.dibuat_pada))[0] || null;
 }
+// V1.7.29: Portal segar sendiri (segarDiam).
 // V1.7.28: Ingatkan tercatat (spanduk oranye di aplikasi), Ingatkan semua, Minta Akses Bantuan.
 // V1.7.27: patroli versi & kesehatan aplikasi tiap klinik, tanpa membuka data pasien.
 const nomorWa = (n) => { let x = String(n || '').replace(/\D/g, ''); if (x.startsWith('0')) x = '62' + x.slice(1); return /^62\d{8,13}$/.test(x) ? x : ''; };
@@ -1605,6 +1606,43 @@ async function mulai() {
   if (!data.session) return halMasuk();
   return mulaiSesi();
 }
+// V1.7.29: data Portal segar sendiri tiap 45 detik (dan saat tab dibuka lagi) tanpa menekan Muat ulang.
+// Hanya membaca; halaman digambar ulang bila ada yang berubah dan Anda tidak sedang mengetik.
+let SEGAR = { jalan: false, t: 0 };
+const sidikJari = (x) => JSON.stringify(x || null);
+async function segarDiam() {
+  if (DEMO || !S || SEGAR.jalan || document.hidden) return;
+  SEGAR.jalan = true;
+  try {
+    const [pd, tt, p, k, b] = await Promise.all([
+      sb.rpc('admin_pengunjung_demo'), sb.rpc('admin_tiket'),
+      sb.from('pesanan').select('*').order('dibuat_pada', { ascending: false }).limit(100),
+      sb.from('v_klinik').select('*').order('dibuat_pada', { ascending: false }),
+      sb.from('akses_bantuan').select('*').is('dicabut_pada', null).gt('berlaku_sampai', new Date().toISOString()).order('diminta_pada', { ascending: false }),
+    ]);
+    const baru = {};
+    if (!pd.error) baru.demo = pd.data || [];
+    if (!tt.error) baru.tiket = tt.data || [];
+    if (!p.error) baru.pesanan = p.data || [];
+    if (!k.error) baru.klinik = k.data || [];
+    if (!b.error) baru.bantuan = b.data || [];
+    const berubah = Object.keys(baru).filter((x) => sidikJari(baru[x]) !== sidikJari(S[x]));
+    if (!berubah.length) return;
+    const idLama = (arr) => new Set((arr || []).map((x) => String(x.id)));
+    const kabar = [];
+    if (baru.demo) { const lama = idLama(S.demo), n = baru.demo.filter((x) => !lama.has(String(x.id))); if (n.length) kabar.push(n.length === 1 ? `Pengunjung demo baru: ${n[0].nama}` : `${n.length} pengunjung demo baru`); }
+    if (baru.pesanan) { const lama = idLama(S.pesanan), n = baru.pesanan.filter((x) => !lama.has(String(x.id))); if (n.length) kabar.push(n.length === 1 ? `Pesanan baru dari ${n[0].nama || n[0].klinik || 'pembeli'}` : `${n.length} pesanan baru`); }
+    if (baru.tiket) { const lama = idLama(S.tiket), n = baru.tiket.filter((x) => !lama.has(String(x.id))); if (n.length) kabar.push(n.length === 1 ? `Tiket bantuan baru: ${n[0].judul || ''}` : `${n.length} tiket bantuan baru`); }
+    Object.assign(S, baru);
+    if (baru.tiket) S.tiketSiap = true;
+    const sibuk = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.querySelector('dialog[open], .modal:not([hidden])');
+    if (!sibuk) { const y = window.scrollY; await router(); window.scrollTo(0, y); } else gambarMenu((location.hash.slice(1).split('/')[0]) || 'ringkasan');
+    if (kabar.length) toast(kabar.join(' · '));
+  } catch (_e) { /* diam: dicoba lagi nanti */ } finally { SEGAR.jalan = false; SEGAR.t = Date.now(); }
+}
+setInterval(segarDiam, 45000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - SEGAR.t > 15000) segarDiam(); });
+window.addEventListener('hashchange', () => { if (Date.now() - SEGAR.t > 10000) setTimeout(segarDiam, 400); });
 async function mulaiSesi() {
   const { data } = await sb.auth.getSession();
   email = (data.session && data.session.user.email || '').toLowerCase();
