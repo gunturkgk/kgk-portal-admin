@@ -6,7 +6,7 @@ returns jsonb language plpgsql security definer set search_path to 'public' as $
 declare admin text := public.admin_wajib_();
 begin
   if nullif(trim(coalesce(p_server_key, '')), '') is not null then
-    if trim(p_server_key) !~ '^[A-Za-z0-9_:.=+/-]{16,300}$' then raise exception 'Server Key tidak dikenali. Salin utuh dari Midtrans › Settings › Access Keys.'; end if;
+    if trim(p_server_key) !~ '^[A-Za-z0-9_:.=+/-]{16,255}$' then raise exception 'Server Key tidak dikenali. Salin utuh dari Midtrans › Settings › Access Keys.'; end if;
     insert into public.rahasia_portal (kunci, nilai, diubah_oleh) values ('midtrans_server_key', trim(p_server_key), admin)
       on conflict (kunci) do update set nilai = excluded.nilai, diubah_pada = now(), diubah_oleh = admin;
   end if;
