@@ -4,6 +4,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1.4.4';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
+const VERSI_PORTAL = 'V1.7.35';
 // supabase-js 2.49.4 disalin ke vendor/ (UMD, window.supabase) supaya tidak bergantung CDN.
 const createClient = DEMO ? null : window.supabase && window.supabase.createClient;
 if (!DEMO && !createClient) document.getElementById('isi').innerHTML = '<div class="kosong">Pustaka Supabase gagal dimuat. Muat ulang halaman.</div>';
@@ -95,8 +96,7 @@ function terapkanTema(t) {
 const MENU_DASAR = [
   { kunci: 'beranda', ikon: 'ringkasan', label: 'Beranda' },
   { kunci: 'klinik', ikon: 'klinik', label: 'Klinik' },
-  { kunci: 'pesanan', ikon: 'pesanan', label: 'Pesanan' },
-  { kunci: 'kode', ikon: 'kunci', label: 'Kode' },
+  { kunci: 'pesanan', ikon: 'pesanan', label: 'Pesanan & Kode' },
   { kunci: 'toko', ikon: 'web', label: 'Website & Toko', pemilik: true },
   { kunci: 'produk', ikon: 'kotak', label: 'Produk', pemilik: true },
   { kunci: 'rilis', ikon: 'server', label: 'Rilis Aplikasi', pemilik: true },
@@ -414,7 +414,7 @@ document.addEventListener('click', (e) => {
   d.showModal();
 });
 // V1.7.8: halaman Pesanan memakai tab.
-let PESAN_TAB = null, PESAN_SARING = 'AKTIF', CEK_ID = null, KODE_SARING = 'SEMUA';
+let PESAN_TAB = null, PESAN_SARING = 'AKTIF', CEK_ID = null, KODE_SARING = 'SEMUA', PESAN_WAKTU = 'SEMUA', PESAN_PAKET = '', PESAN_TAMPIL = [];
 function tabPesanan(daftar, aktif) {
   if (!daftar.some(([k]) => k === aktif)) aktif = daftar[0][0];
   return `<div class="tab-pesan" role="tablist">${daftar.map(([k, l, n]) => `<button type="button" role="tab" data-tab-pesan="${k}" aria-selected="${k === aktif}"><span class="tp-panjang">${esc(l.split('|')[0])}</span><span class="tp-pendek">${esc(l.split('|')[1] || l)}</span>${n ? `<span class="lencana biru">${n}</span>` : ''}</button>`).join('')}</div>` +
@@ -497,15 +497,22 @@ function halPesanan() {
   const antre = baru.length > 1 ? `<div class="antre-cek">${baru.map((x) => `<button type="button" class="antre-item${x === p ? ' aktif' : ''}" data-cek-pilih="${esc(x.id)}"><b>${esc(x.nama_klinik)}</b><span>${rp(x.harga_rp)}</span><small>${relatif(x.dibuat_pada)}${(S.bukti || {})[x.id] ? ' · <i class="ada-bukti">bukti masuk</i>' : ''}</small></button>`).join('')}</div>` : '';
   const formLunas = p ? antre + `<div class="isi-kartu cek-kepala"><small class="cek-nomor">${esc(p.nomor)} · masuk ${relatif(p.dibuat_pada)}${baru.length > 1 ? ` · 1 dari ${baru.length} antrean` : ''}</small><div class="cek-nama">${esc(p.nama_klinik)}</div><div class="cek-kontak"><span>${esc(p.nama_pemilik)}</span>${p.kota ? `<span>${esc(p.kota)}</span>` : ''}<span>${esc(p.whatsapp)}</span><span>${esc(p.email)}</span>${waPembeli ? `<a class="btn btn-garis kecil" target="_blank" rel="noopener" href="https://wa.me/${waPembeli}?text=${encodeURIComponent(`Halo ${p.nama_pemilik || ''}, kami dari Tim KGK. Pesanan ${p.nomor} (${namaProduk(p.produk)}) sedang kami cek pembayarannya.`)}">${ik('wa')}Chat pembeli</a>` : ''}</div><div class="cek-harga"><b>${rp(p.harga_rp)}</b><button type="button" class="ikon-kecil salin-v" data-salin="${esc(p.harga_rp)}" aria-label="Salin nominal" title="Salin nominal">${ik('salin')}</button><span class="cek-paket">${esc(namaProduk(p.produk))}<small>${esc(jenisLisensi(p.paket, p.periode))}</small></span>${p.voucher ? `<span class="chip hijau">Voucher ${esc(p.voucher)} · −${rp(p.diskon_rp)}</span>` : ''}</div><div class="bukti-area" data-bukti-pesanan="${esc(p.id)}">${(S.bukti || {})[p.id] ? '<small class="redup">Memuat bukti bayar…</small>' : '<small class="redup">Belum ada bukti bayar dari website. Cek WhatsApp bila pembeli mengirim lewat sana.</small>'}</div></div>
     <form class="isi-kartu" id="formLunas" data-id="${esc(p.id)}" data-klinik="${esc(p.klinik_id || '')}"><div class="form"><label class="isian">Jumlah diterima<input name="jumlah" inputmode="numeric" required value="${p.harga_rp}"></label><label class="isian">Metode${p.metode_dipilih ? ' <small class="redup">(pilihan pembeli)</small>' : ''}<select name="metode">${[['TRANSFER', 'Transfer bank'], ['QRIS', 'QRIS'], ['EWALLET', 'E-wallet (DANA, GoPay, dll.)'], ['TUNAI', 'Tunai']].map(([v, l]) => `<option value="${v}"${p.metode_dipilih === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label><label class="isian">Ref. mutasi<input name="ref" maxlength="120" placeholder="mis. BCA 1712 0931"></label></div>
-    <div class="baris-tombol"><button class="btn btn-utama" type="submit" style="flex:1">${ik('centang')}Tandai lunas dan buat kode</button><button class="btn btn-bahaya" type="button" data-batal-pesanan="${esc(p.id)}">${ik('silang')}Batalkan</button></div><p class="catatan-kecil">Pesanan iseng bisa langsung dibatalkan. Pesanan yang lewat 3 hari tanpa bukti bayar dibatalkan otomatis, dan bisa diaktifkan lagi dari Semua Pesanan.</p></form>` : `<div class="kosong-besar"><span class="kb-ik">${ik('centang')}</span><b>Semua pembayaran sudah dicek</b><small>Pesanan baru dari website muncul di sini otomatis, dan lonceng di atas ikut berbunyi.</small><span class="baris-tombol"><a class="btn btn-garis" href="${esc(URL_TOKO)}${DEMO ? '?demo' : ''}" target="_blank" rel="noopener">${ik('web')}Buka website</a><button type="button" class="btn btn-garis" data-salin-link-toko>${ik('salin')}Salin link toko</button><button type="button" class="btn btn-utama" data-tab-pesan="semua">${ik('pesanan')}Lihat semua pesanan</button></span></div>`;
+    <div class="baris-tombol"><button class="btn btn-utama" type="submit" style="flex:1">${ik('centang')}Tandai lunas dan buat kode</button><button class="btn btn-bahaya" type="button" data-batal-pesanan="${esc(p.id)}">${ik('silang')}Tolak</button></div><p class="catatan-kecil">Pesanan iseng bisa langsung dibatalkan. Pesanan yang lewat 3 hari tanpa bukti bayar dibatalkan otomatis, dan bisa diaktifkan lagi dari Semua Pesanan.</p></form>` : `<div class="kosong-besar"><span class="kb-ik">${ik('centang')}</span><b>Semua pembayaran sudah dicek</b><small>Pesanan baru dari website muncul di sini otomatis, dan lonceng di atas ikut berbunyi.</small><span class="baris-tombol"><a class="btn btn-garis" href="${esc(URL_TOKO)}${DEMO ? '?demo' : ''}" target="_blank" rel="noopener">${ik('web')}Buka website</a><button type="button" class="btn btn-garis" data-salin-link-toko>${ik('salin')}Salin link toko</button><button type="button" class="btn btn-utama" data-tab-pesan="semua">${ik('pesanan')}Lihat semua pesanan</button></span></div>`;
   const nBatal = S.pesanan.filter((x) => x.status === 'BATAL').length;
-  const tampil = S.pesanan.filter((x) => PESAN_SARING === 'SEMUA' || (PESAN_SARING === 'AKTIF' ? x.status !== 'BATAL' : x.status === PESAN_SARING));
+  const blnKe = (w, geser = 0) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + geser); return fmt(d, { year: 'numeric', month: '2-digit' }) === fmt(w, { year: 'numeric', month: '2-digit' }); };
+  const cocokWaktu = (x) => PESAN_WAKTU === 'SEMUA' || (PESAN_WAKTU === 'BLN' ? blnKe(x.dibuat_pada) : PESAN_WAKTU === 'BLN_LALU' ? blnKe(x.dibuat_pada, -1) : Date.now() - new Date(x.dibuat_pada) <= Number(PESAN_WAKTU) * 864e5);
+  const kunciPaket = (x) => (x.produk || '') + '|' + (x.paket || '') + '|' + (x.periode || '');
+  const daftarPaket = [...new Map(S.pesanan.map((x) => [kunciPaket(x), `${namaProduk(x.produk)} · ${jenisLisensi(x.paket, x.periode)}`])).entries()];
+  const tampil = S.pesanan.filter((x) => (PESAN_SARING === 'SEMUA' || (PESAN_SARING === 'AKTIF' ? x.status !== 'BATAL' : x.status === PESAN_SARING)) && cocokWaktu(x) && (!PESAN_PAKET || kunciPaket(x) === PESAN_PAKET));
+  PESAN_TAMPIL = tampil;
+  const omzetTampil = tampil.filter((x) => x.status === 'LUNAS').reduce((a, x) => a + (x.harga_rp || 0), 0);
   const cariTeks = (x) => esc([x.nama_klinik, x.nama_pemilik, x.nomor, x.kota, x.whatsapp, x.email, x.voucher].filter(Boolean).join(' ').toLowerCase());
   const aktifLagi = (x) => x.status === 'BATAL' ? `<button type="button" class="btn btn-garis kecil" data-aktif-pesanan="${esc(x.id)}">Aktifkan lagi</button>` : '';
   const ketBatal = (x) => x.status === 'BATAL' && x.catatan ? `<small>${esc(x.catatan)}</small>` : '';
   const nSt = (st) => S.pesanan.filter((x) => x.status === st).length;
-  const saring = `<div class="bar-cari"><label class="cari-kotak">${ik('mata')}<input type="search" data-cari-pesan placeholder="Cari klinik, nomor, WA, email…" aria-label="Cari pesanan"></label><button type="button" class="btn btn-garis kecil" data-csv-pesanan>${ik('kotak')}Unduh CSV</button></div>
-    <div class="saring-pesan">${[['AKTIF', `Aktif (${S.pesanan.length - nBatal})`], ['BARU', `Menunggu (${nSt('BARU')})`], ['LUNAS', `Lunas (${nSt('LUNAS')})`], ['BATAL', `Batal (${nBatal})`], ['SEMUA', `Semua (${S.pesanan.length})`]].map(([k, l]) => `<button type="button" class="pil-garis${PESAN_SARING === k ? ' aktif' : ''}" data-saring-pesan="${k}">${l}</button>`).join('')}</div>`;
+  const saring = `<div class="bar-cari"><label class="cari-kotak">${ik('mata')}<input type="search" data-cari-pesan placeholder="Cari klinik, nomor, WA, email…" aria-label="Cari pesanan"></label><select class="pilih-kecil" data-waktu-pesan aria-label="Periode">${[['SEMUA', 'Semua waktu'], ['7', '7 hari terakhir'], ['30', '30 hari terakhir'], ['BLN', 'Bulan ini'], ['BLN_LALU', 'Bulan lalu']].map(([k, l]) => `<option value="${k}"${PESAN_WAKTU === k ? ' selected' : ''}>${l}</option>`).join('')}</select><select class="pilih-kecil" data-paket-pesan aria-label="Paket"><option value="">Semua paket</option>${daftarPaket.map(([k, l]) => `<option value="${esc(k)}"${PESAN_PAKET === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select><button type="button" class="btn btn-garis kecil" data-csv-pesanan>${ik('kotak')}Unduh CSV</button></div>
+    <div class="saring-pesan">${[['AKTIF', `Aktif (${S.pesanan.length - nBatal})`], ['BARU', `Menunggu (${nSt('BARU')})`], ['LUNAS', `Lunas (${nSt('LUNAS')})`], ['BATAL', `Batal (${nBatal})`], ['SEMUA', `Semua (${S.pesanan.length})`]].map(([k, l]) => `<button type="button" class="pil-garis${PESAN_SARING === k ? ' aktif' : ''}" data-saring-pesan="${k}">${l}</button>`).join('')}</div>
+    <div class="ringkas-saring"><span>${tampil.length} pesanan ditampilkan</span>${omzetTampil ? `<span>Lunas: <b>${rp(omzetTampil)}</b></span>` : ''}${PESAN_WAKTU !== 'SEMUA' || PESAN_PAKET ? '<button type="button" class="tautan-kecil" data-reset-saring>Hapus saringan</button>' : ''}</div>`;
   const jejak = (x) => `<span class="jejak">${[['Dibuat', x.dibuat_pada], ['Lunas', x.lunas_pada], ['Kode dibuat', (S.kode.find((c) => c.klinik_id && c.klinik_id === x.klinik_id) || {}).dibuat_pada], ['Dipakai', (S.kode.find((c) => c.klinik_id && c.klinik_id === x.klinik_id) || {}).dipakai_pada]].map(([l, w]) => `<i class="${w ? 'ok' : ''}" title="${w ? esc(tglJam(w)) : 'Belum'}">${l}</i>`).join('')}</span>`;
   const stPesan = (x) => x.status === 'LUNAS' ? ['hijau', 'Lunas'] : x.status === 'BATAL' ? ['merah', 'Batal'] : ['kuning', 'Menunggu cek'];
   const kartuPesan = tampil.length ? `<div class="pesan-kartu">${tampil.map((x) => `<div data-cari="${cariTeks(x)}"><div class="pk-atas"><b>${esc(x.nama_klinik)}</b><span class="chip ${stPesan(x)[0]}">${stPesan(x)[1]}</span></div>${(S.bukti || {})[x.id] && x.status === 'BARU' ? '<span class="chip biru kecil-chip">Bukti bayar masuk</span>' : ''}<small>${esc(x.nomor)} · ${relatif(x.dibuat_pada)}</small><div class="pk-bawah"><span>${esc(namaProduk(x.produk))} · ${esc(jenisLisensi(x.paket, x.periode))}</span><b>${rp(x.harga_rp)}</b></div>${ketBatal(x)}${aktifLagi(x)}</div>`).join('')}</div>` : '';
@@ -526,7 +533,7 @@ function halPesanan() {
     (baru.length ? strip({ jenis: 'kuning', ik: 'uang', judul: 'Menunggu Cek Mutasi', teks: `${baru.length} pesanan menunggu. Cocokkan jumlah dan nama pengirim di mutasi rekening sebelum tandai lunas.`, ke: '#pesanan', tombol: 'Cek' }) : '') +
     `<div id="kodeBaru"></div>` + tabPesanan([
       ['cek', 'Cek Pembayaran|Cek bayar', baru.length, kartu('pesanan', 'Cek Pembayaran', formLunas)],
-      ['kode', 'Kode Aktivasi|Kode', S.kode.filter((c) => !c.dicabut_pada && !c.dipakai_pada && new Date(c.berlaku_sampai) >= Date.now()).length, kartu('kunci', 'Kode aktivasi', kode)],
+      ['kode', 'Kode Aktivasi|Kode', S.kode.filter((c) => !c.dicabut_pada && !c.dipakai_pada && new Date(c.berlaku_sampai) >= Date.now()).length, kartu('kunci', 'Kode aktivasi', kode, `<button type="button" class="pil-garis" data-kode-manual>${ik('plus')}Buat kode</button>`)],
       ['semua', 'Semua Pesanan|Semua', 0, kartu('pesanan', 'Semua Pesanan', saring + daftar + kartuPesan, '', 'tegas')],
     ], location.hash.startsWith('#kode') ? 'kode' : PESAN_TAB || (baru.length ? 'cek' : 'kode'));
 }
@@ -684,10 +691,10 @@ function gambarMenu(aktif) {
   const a = (m) => `<a href="#${m.kunci}"${cur(m)} title="${esc(m.label)}">${ik(m.ikon)}<span class="teks">${esc(m.label)}</span>${L(m)}</a>`;
   const utama = M.filter((m) => !m.atur), atur = M.filter((m) => m.atur);
   const kepala = `<div class="samping-kepala"><span class="logo${CFG.logo ? ' ada-gambar' : ''}">${CFG.logo ? `<img src="${esc(CFG.logo)}" alt="">` : ik('klinik')}</span><div><b>${esc(CFG.nama_portal)}</b><small>${esc(namaAdmin || email)} · ${pemilik() ? 'Pemilik' : 'Staf'}</small></div></div>`;
-  $('#menu').innerHTML = kepala + `<div class="grup">MENU UTAMA</div>${utama.map(a).join('')}${atur.length ? `<div class="grup">PENGATURAN</div>${atur.map(a).join('')}` : ''}<button type="button" class="samping-keluar" data-keluar>${ik('masuk')}<span class="teks">Keluar</span></button><div class="versi">Portal V1.7${DEMO ? ' · demo' : ''}</div>`;
+  $('#menu').innerHTML = kepala + `<div class="grup">MENU UTAMA</div>${utama.map(a).join('')}${atur.length ? `<div class="grup">PENGATURAN</div>${atur.map(a).join('')}` : ''}<button type="button" class="samping-keluar" data-keluar>${ik('masuk')}<span class="teks">Keluar</span></button><div class="versi" title="Versi Portal"><span class="v-penuh">Portal ${VERSI_PORTAL}${DEMO ? ' · demo' : ''}</span><span class="v-pendek">${VERSI_PORTAL.replace(/^V/, 'v')}</span></div>`;
   // HP: 4 menu pertama + tombol Menu untuk semua menu
   const bawah = M.length > 5 ? M.slice(0, 4) : M;
-  const singkat = (l) => (l === 'Akses Bantuan' ? 'Bantuan' : l);
+  const singkat = (l) => (l === 'Akses Bantuan' ? 'Bantuan' : l === 'Pesanan & Kode' ? 'Pesanan' : l);
   $('#menuBawah').innerHTML = bawah.map((m) => `<a href="#${m.kunci}"${cur(m)}><span class="tab">${ik(m.ikon)}</span><span class="teks">${esc(singkat(m.label))}</span>${L(m)}</a>`).join('') +
     (M.length > 5 ? `<button type="button" data-buka-laci ${bawah.some((m) => m.kunci === aktif) ? '' : 'aria-current="page"'}><span class="tab">${ik('menu')}</span><span class="teks">Menu</span></button>` : '');
 }
@@ -704,7 +711,7 @@ async function router() {
   if (hal === 'ringkasan') hal = 'beranda';
   const boleh = menuTampil().some((m) => m.kunci === hal) || (hal === 'klinik' && id) || hal === 'tim';
   if (!boleh) hal = 'beranda';
-  gambarMenu(hal);
+  gambarMenu(hal === 'kode' ? 'pesanan' : hal);
   const isi = $('#isi');
   try {
     isi.innerHTML = hal === 'klinik' && id ? await halDetail(id) : hal === 'klinik' ? halKlinik() : hal === 'pesanan' || hal === 'kode' ? halPesanan() : hal === 'bantuan' ? halBantuan() : hal === 'tiket' ? halTiket() : hal === 'demo' ? halDemo() : hal === 'tim' ? halTim() : hal === 'pengaturan' ? halPengaturan() : hal === 'toko' ? halToko() : hal === 'produk' ? halProduk() : hal === 'rilis' ? halRilis() : halRingkasan();
@@ -717,7 +724,7 @@ async function router() {
 let DRAF = null;
 function halPengaturan() {
   DRAF = JSON.parse(JSON.stringify({ ...CFG, menu: susunMenu().map(({ kunci, label, ikon, tampil }) => ({ kunci, label, ikon, tampil })) }));
-  return hero({ judul: 'Pengaturan Portal', sub: 'Atur logo, nama, tema warna, dan menu portal. Perubahan langsung terlihat sebagai pratinjau, lalu tekan Simpan supaya berlaku untuk semua tim.' }) +
+  return hero({ judul: 'Pengaturan Portal', sub: 'Atur logo, nama, tema warna, dan menu portal. Perubahan langsung terlihat sebagai pratinjau, lalu tekan Simpan supaya berlaku untuk semua tim.', tombol: `<span class="pil">${ik('server')}Portal ${VERSI_PORTAL}</span>` }) +
     `<div id="formAtur">${isiPengaturan()}</div>`;
 }
 function halToko() {
@@ -1583,6 +1590,8 @@ document.addEventListener('click', async (e) => {
   if (tr && !e.target.closest('a,button')) { location.hash = tr.dataset.ke; return; }
   const sp = e.target.closest('[data-saring-pesan]');
   if (sp) { PESAN_SARING = sp.dataset.saringPesan; await router(); pilihTabPesanan('semua'); return; }
+  if (e.target.closest('[data-reset-saring]')) { PESAN_WAKTU = 'SEMUA'; PESAN_PAKET = ''; await router(); pilihTabPesanan('semua'); return; }
+  if (e.target.closest('[data-kode-manual]')) { await dialogKodeManual(); return; }
   const sk = e.target.closest('[data-saring-kode]');
   if (sk) { KODE_SARING = sk.dataset.saringKode; await router(); pilihTabPesanan('kode'); return; }
   const cp = e.target.closest('[data-cek-pilih]');
@@ -1590,15 +1599,16 @@ document.addEventListener('click', async (e) => {
   if (e.target.closest('[data-csv-pesanan]')) {
     const kol = ['nomor', 'dibuat_pada', 'status', 'nama_klinik', 'nama_pemilik', 'kota', 'whatsapp', 'email', 'produk', 'paket', 'periode', 'harga_rp', 'voucher', 'diskon_rp', 'lunas_pada', 'catatan'];
     const sel = (v) => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    const csv = '\ufeff' + [kol.join(','), ...S.pesanan.map((r) => kol.map((k) => sel(r[k])).join(','))].join('\r\n');
+    const csv = '\ufeff' + [kol.join(','), ...PESAN_TAMPIL.map((r) => kol.map((k) => sel(r[k])).join(','))].join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'pesanan-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); return;
   }
   const bp = e.target.closest('[data-batal-pesanan]');
   if (bp) {
     const ps = S.pesanan.find((x) => x.id === bp.dataset.batalPesanan);
-    if (!(await tanya({ judul: 'Batalkan pesanan ini?', teks: `${ps ? ps.nama_klinik + ' (' + ps.nomor + ')' : 'Pesanan'} dipindah ke daftar Batal. Data tidak dihapus dan bisa diaktifkan lagi bila ternyata pembeli sudah bayar.`, ya: 'Batalkan pesanan', bahaya: true }))) return;
+    const jw = await dialogTolak(ps); if (!jw) return;
+    if (jw.kabari && ps) bukaWa(nomorWa(ps.whatsapp), `Halo ${ps.nama_pemilik || ''}, mohon maaf pesanan ${ps.nomor} (${namaProduk(ps.produk)}) kami batalkan karena: ${jw.alasan}. Bila sudah transfer, balas pesan ini dengan bukti bayar supaya kami cek ulang. Terima kasih. Tim KGK`);
     bp.disabled = true;
-    try { if (!DEMO) await rpc('admin_batal_pesanan', { p_pesanan: bp.dataset.batalPesanan, p_alasan: 'Dibatalkan admin' }); else if (ps) { ps.status = 'BATAL'; ps.catatan = 'Dibatalkan admin'; } toast('Pesanan dibatalkan.'); if (!DEMO) await muat(); await router(); pilihTabPesanan('cek'); } catch (er) { toast(er.message, true); bp.disabled = false; }
+    try { if (!DEMO) await rpc('admin_batal_pesanan', { p_pesanan: bp.dataset.batalPesanan, p_alasan: jw.alasan }); else if (ps) { ps.status = 'BATAL'; ps.catatan = jw.alasan; } toast('Pesanan ditolak: ' + jw.alasan); if (!DEMO) await muat(); await router(); pilihTabPesanan('cek'); } catch (er) { toast(er.message, true); bp.disabled = false; }
     return;
   }
   const ap = e.target.closest('[data-aktif-pesanan]');
@@ -1664,6 +1674,8 @@ document.addEventListener('submit', async (e) => {
   const f = e.target, btn = f.querySelector('button[type=submit]');
   const jumlah = Number(String(f.jumlah.value).replace(/[^0-9]/g, ''));
   if (!jumlah) { toast('Isi jumlah yang diterima.', true); return; }
+  const ps = S.pesanan.find((x) => x.id === f.dataset.id), beda = ps && jumlah !== Number(ps.harga_rp);
+  if (!(await tanya({ judul: 'Uangnya sudah masuk?', teks: `${ps ? ps.nama_klinik + ' · ' + ps.nomor + '. ' : ''}Diterima ${rp(jumlah)} lewat ${f.metode.selectedOptions[0].textContent}.${beda ? ` PERHATIAN: jumlah ini berbeda dari harga pesanan ${rp(ps.harga_rp)}.` : ''} Setelah ditandai lunas, kode aktivasi dibuat dan dikirim ke email pembeli. Langkah ini tidak bisa dibatalkan.`, ya: 'Ya, tandai lunas', ikon: 'centang' }))) return;
   btn.disabled = true;
   try {
     const hasil = await rpc('admin_tandai_lunas', { p_pesanan: f.dataset.id, p_jumlah: jumlah, p_metode: f.metode.value, p_diterima: fmt(Date.now(), { year: 'numeric', month: '2-digit', day: '2-digit' }).split('/').reverse().join('-'), p_referensi: f.ref.value || null });
@@ -1672,7 +1684,8 @@ document.addEventListener('submit', async (e) => {
       await muatPemasangUrl();
       const k = await rpc('admin_buat_kode', { p_klinik: hasil.klinik_id, p_bulan: hasil.bulan || 12, p_hari_berlaku: 14 });
       const em = await kirimEmailKode(k.id);
-      kodeHtml = `<section class="hero"><span class="pil">${ik('kunci')}Kode siap · ${esc(k.klinik)}</span><div class="kode-besar">${esc(k.kode)}</div><p>Kode ini bisa dilihat lagi di tab Kode Aktivasi. Berlaku sampai ${tglJam(k.berlaku_sampai)} dan hanya untuk satu instalasi.</p><p class="email-hero">${teksEmail(em)}</p><div class="baris-tombol"><button class="btn btn-putih" data-salin="${esc(k.kode)}">${ik('salin')}Salin kode</button>${pesanPemasangan(k)}</div></section>`;
+      kodeHtml = kartuKodeBaru(k, em);
+      void `<section class="hero"><span class="pil">${ik('kunci')}Kode siap · ${esc(k.klinik)}</span><div class="kode-besar">${esc(k.kode)}</div><p>Kode ini bisa dilihat lagi di tab Kode Aktivasi. Berlaku sampai ${tglJam(k.berlaku_sampai)} dan hanya untuk satu instalasi.</p><p class="email-hero">${teksEmail(em)}</p><div class="baris-tombol"><button class="btn btn-putih" data-salin="${esc(k.kode)}">${ik('salin')}Salin kode</button>${pesanPemasangan(k)}</div></section>`;
     }
     await muat(); await router();
     if (kodeHtml) { pilihTabPesanan('kode'); $('#kodeBaru').innerHTML = kodeHtml; }
@@ -1905,7 +1918,7 @@ function panelSitus(panel) {
       <div class="is-baris"><span class="pilih-warna">${WARNA_BANNER.map(([k, w]) => `<button type="button" data-s-warna="${k}" style="background:${w}" class="${b.warna === k ? 'on' : ''}" aria-label="${k}"></button>`).join('')}</span><label class="saklar"><input type="checkbox" data-s="banner.hitung"${b.hitung ? ' checked' : ''}><span></span>Hitung mundur</label></div></div>
     <div class="metode-kartu"><div class="mk-kepala">${ik('jam')}<b>Jam operasional CS</b><label class="saklar"><input type="checkbox" data-s="jam_cs.aktif"${j.aktif ? ' checked' : ''}><span></span>${j.aktif ? 'Tampil' : 'Mati'}</label></div>
       <small class="redup">Tampil di dekat tombol WhatsApp. Di luar jam, pengunjung melihat keterangan "di luar jam kerja, dibalas besok".</small>
-      <div class="jam-grid">${j.hari.map((h, i) => `<div class="jam-baris${h.buka ? '' : ' tutup'}"><label class="saklar"><input type="checkbox" data-sj="${i}" data-k="buka"${h.buka ? ' checked' : ''}><span></span>${HARI[i]}</label>${h.buka ? `<input type="time" data-sj="${i}" data-k="dari" value="${esc(h.dari)}"><span>–</span><input type="time" data-sj="${i}" data-k="sampai" value="${esc(h.sampai)}">` : '<small class="redup">Libur</small>'}</div>`).join('')}</div>
+      <div class="jam-grid">${j.hari.map((h, i) => `<div class="jam-cs-baris${h.buka ? '' : ' tutup'}"><label class="saklar"><input type="checkbox" data-sj="${i}" data-k="buka"${h.buka ? ' checked' : ''}><span></span>${HARI[i]}</label>${h.buka ? `<input type="time" data-sj="${i}" data-k="dari" value="${esc(h.dari)}"><span>–</span><input type="time" data-sj="${i}" data-k="sampai" value="${esc(h.sampai)}">` : '<small class="redup">Libur</small>'}</div>`).join('')}</div>
       <label class="isian"><span class="lbl-ik">${ik('catatan')}Catatan (opsional)</span><input data-s="jam_cs.catatan" maxlength="120" placeholder="mis. Libur nasional tutup" value="${esc(j.catatan)}"></label></div>`);
   const dom = 'kgkproduction.my.id', jd = seo.judul || (S.toko.toko || {}).nama_website || 'KGK Production', ds = seo.deskripsi || 'Aplikasi klinik dan praktik kesehatan: rekam medis, antrean, kasir dan laporan di Google Drive milik praktik sendiri.';
   const seoP = panel('seo', 'SEO, tampilan link & pemantau', 'Atur judul dan gambar saat link website dibagikan, dan pasang pemantau pengunjung bila perlu.', `
@@ -2003,3 +2016,74 @@ document.addEventListener('input', (e) => {
   const q = t.value.trim().toLowerCase(), wadah = t.closest('.panel-pesan') || document;
   wadah.querySelectorAll('[data-cari]').forEach((el) => { el.hidden = !!q && !el.dataset.cari.includes(q); });
 });
+
+// V1.7.35: saring periode/paket di Semua Pesanan.
+document.addEventListener('change', async (e) => {
+  const t = e.target; if (!t.matches) return;
+  if (t.matches('[data-waktu-pesan]')) PESAN_WAKTU = t.value; else if (t.matches('[data-paket-pesan]')) PESAN_PAKET = t.value; else return;
+  await router(); pilihTabPesanan('semua');
+});
+// Buka wa.me lewat pemilih WA (WhatsApp / WA Business / WA Web).
+function bukaWa(no, teks) {
+  if (!no) return;
+  const a = document.createElement('a'); a.href = `https://wa.me/${no}?text=${encodeURIComponent(teks)}`; a.target = '_blank'; a.rel = 'noopener'; a.hidden = true;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function kartuKodeBaru(k, em) {
+  return `<section class="hero"><span class="pil">${ik('kunci')}Kode siap · ${esc(k.klinik)}</span><div class="kode-besar">${esc(k.kode)}</div><p>Kode ini bisa dilihat lagi di tab Kode Aktivasi. Berlaku sampai ${tglJam(k.berlaku_sampai)} dan hanya untuk satu instalasi.</p><p class="email-hero">${teksEmail(em)}</p><div class="baris-tombol"><button class="btn btn-putih" data-salin="${esc(k.kode)}">${ik('salin')}Salin kode</button>${pesanPemasangan(k)}</div></section>`;
+}
+const ALASAN_TOLAK = ['Transfer tidak ditemukan di mutasi', 'Nominal transfer tidak sesuai', 'Pesanan ganda', 'Pesanan iseng / uji coba', 'Pembeli minta dibatalkan'];
+function dialogTolak(ps) {
+  return new Promise((ok) => {
+    const d = document.createElement('dialog'); d.className = 'tanya dlg-tolak';
+    d.innerHTML = `<form method="dialog"><div class="tanya-kepala">${ik('silang')}<h2>Tolak pesanan ini?</h2></div><p>${esc(ps ? ps.nama_klinik + ' (' + ps.nomor + ')' : 'Pesanan')} dipindah ke daftar Batal. Data tidak dihapus dan bisa diaktifkan lagi bila ternyata pembeli sudah bayar.</p>
+      <div class="alasan-pil">${ALASAN_TOLAK.map((a, i) => `<label><input type="radio" name="alasan" value="${esc(a)}"${i ? '' : ' checked'}><span>${esc(a)}</span></label>`).join('')}<label><input type="radio" name="alasan" value=""><span>Alasan lain</span></label></div>
+      <label class="isian">Catatan (opsional)<input name="lain" maxlength="200" placeholder="Contoh: transfer atas nama lain, minta bukti ulang"></label>
+      ${ps && nomorWa(ps.whatsapp) ? `<label class="cek-baris"><input type="checkbox" name="kabari" checked><span>${ik('wa')}Kabari pembeli lewat WhatsApp beserta alasannya</span></label>` : ''}
+      <div class="baris-tombol"><button class="btn btn-garis" value="batal">Batal</button><button class="btn btn-merah" value="ya">${ik('silang')}Tolak pesanan</button></div></form>`;
+    document.body.appendChild(d);
+    d.addEventListener('close', () => {
+      const f = d.querySelector('form');
+      if (d.returnValue !== 'ya') ok(null);
+      else ok({ alasan: [f.elements.alasan.value, f.elements.lain.value.trim()].filter(Boolean).join('. ') || 'Dibatalkan admin', kabari: !!(f.elements.kabari && f.elements.kabari.checked) });
+      d.remove();
+    });
+    d.addEventListener('click', (e) => { if (e.target === d) d.close('batal'); });
+    d.showModal();
+  });
+}
+async function dialogKodeManual() {
+  const kl = [...S.klinik].sort((a, b) => (a.instalasi_id ? 1 : 0) - (b.instalasi_id ? 1 : 0) || String(a.nama).localeCompare(b.nama));
+  const d = document.createElement('dialog'); d.className = 'tanya dlg-kode';
+  d.innerHTML = `<form method="dialog"><div class="tanya-kepala">${ik('kunci')}<h2>Buat kode aktivasi</h2></div>
+    <p>Untuk klinik yang belum terpasang, misalnya pembayaran di luar website atau kode yang hilang. Kode lama klinik itu yang belum dipakai otomatis dicabut.</p>
+    <label class="isian">Klinik<select name="klinik" required><option value="">Pilih klinik…</option>${kl.map((k) => `<option value="${esc(k.id)}"${k.instalasi_id ? ' disabled' : ''}>${esc(k.nama)}${k.kota ? ' · ' + esc(k.kota) : ''}${k.instalasi_id ? ' (sudah terpasang)' : ''}</option>`).join('')}</select></label>
+    <div class="form"><label class="isian">Masa aktif lisensi<select name="bulan"><option value="">Ikuti pesanan terakhir</option>${[1, 3, 6, 12, 24].map((b) => `<option value="${b}">${b} bulan</option>`).join('')}</select></label>
+    <label class="isian">Kode berlaku<select name="hari">${[7, 14, 30].map((h) => `<option value="${h}"${h === 14 ? ' selected' : ''}>${h} hari</option>`).join('')}</select></label></div>
+    <small class="redup">Masa aktif hanya dipakai bila klinik Premium belum punya tanggal aktif. Klinik yang sudah terpasang tidak bisa diberi kode baru sebelum instalasinya dinonaktifkan.</small>
+    <div class="baris-tombol"><button class="btn btn-garis" value="batal">Batal</button><button class="btn btn-utama" value="ya">${ik('kunci')}Buat kode</button></div></form>`;
+  document.body.appendChild(d);
+  d.addEventListener('click', (e) => { if (e.target === d) d.close('batal'); });
+  const f = d.querySelector('form');
+  f.addEventListener('submit', (e) => { if (e.submitter && e.submitter.value === 'ya' && !f.elements.klinik.value) { e.preventDefault(); toast('Pilih kliniknya dulu.', true); } });
+  d.showModal();
+  await new Promise((r) => d.addEventListener('close', r, { once: true }));
+  const pilih = { klinik: f.elements.klinik.value, bulan: f.elements.bulan.value ? Number(f.elements.bulan.value) : null, hari: Number(f.elements.hari.value) };
+  const ya = d.returnValue === 'ya'; d.remove();
+  if (!ya || !pilih.klinik) return;
+  try {
+    let k, em;
+    if (DEMO) {
+      const id = 'demo-' + Date.now(), berlaku = new Date(Date.now() + pilih.hari * 864e5).toISOString();
+      S.kode.unshift({ id, klinik_id: pilih.klinik, akhiran: 'D3M0', dibuat_pada: new Date().toISOString(), berlaku_sampai: berlaku });
+      k = { id, kode: 'KGK-DEMO12-CONTOH-ABCDEF-D3M0', berlaku_sampai: berlaku, klinik: namaKlinik(pilih.klinik) }; em = await kirimEmailKode(id);
+    } else {
+      await muatPemasangUrl();
+      k = await rpc('admin_buat_kode', { p_klinik: pilih.klinik, p_bulan: pilih.bulan, p_hari_berlaku: pilih.hari });
+      em = await kirimEmailKode(k.id); await muat();
+    }
+    KODE_SARING = 'SEMUA'; await router(); pilihTabPesanan('kode'); $('#kodeBaru').innerHTML = kartuKodeBaru(k, em);
+    $('#kodeBaru').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    toast('Kode aktivasi dibuat untuk ' + k.klinik + '.');
+  } catch (er) { toast(er.message, true); }
+}
