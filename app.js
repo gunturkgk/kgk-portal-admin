@@ -4,7 +4,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1.4.4';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
-const VERSI_PORTAL = 'V1.7.35';
+const VERSI_PORTAL = 'V1.7.36';
 // supabase-js 2.49.4 disalin ke vendor/ (UMD, window.supabase) supaya tidak bergantung CDN.
 const createClient = DEMO ? null : window.supabase && window.supabase.createClient;
 if (!DEMO && !createClient) document.getElementById('isi').innerHTML = '<div class="kosong">Pustaka Supabase gagal dimuat. Muat ulang halaman.</div>';
@@ -1066,83 +1066,196 @@ const SVG_PRODUK = {
 };
 const ikProduk = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG_PRODUK[n] || SVG_PRODUK.aplikasi}</svg>`;
 const STATUS_PRODUK = { TERSEDIA: ['hijau', 'Dijual'], SEGERA: ['kuning', 'Segera hadir'], SEMBUNYI: ['abu', 'Disembunyikan'] };
-let EDIT_P = null, PAKET_BARU = null;
+let EDIT_P = null, PAKET_BARU = null, PRODUK_SARING = 'SEMUA', TAB_P = 'info', MINAT_SARING = { produk: '', status: 'BELUM' };
+// V1.7.36: Produk ditata ulang: kartu produk berwarna, jendela ubah produk bertab (galeri ikon, palet warna, pratinjau), paket sebagai kartu.
+const WARNA_PRODUK = ['#0f766e', '#0e7490', '#1d4ed8', '#4f46e5', '#7c3aed', '#be185d', '#dc2626', '#ea580c', '#ca8a04', '#15803d', '#334155'];
+const urlWebProduk = (p) => 'https://kgkproduction.my.id/' + (p.halaman ? p.halaman : 'produk.html?p=' + encodeURIComponent(p.kode));
+const paketProduk = (kode) => (S.toko.paket || []).filter((x) => (x.produk || 'kgk-basic') === kode);
+function cekProduk(p) {
+  const pk = paketProduk(p.kode);
+  return [['Paket aktif', pk.some((x) => x.aktif)], ['Tagline', !!(p.tagline || '').trim()], ['Deskripsi', (p.deskripsi || '').trim().length >= 40], ['Minimal 3 fitur', (p.fitur || []).length >= 3]];
+}
 function halProduk() {
   if (!pemilik()) return '<div class="kosong">Menu ini khusus Pemilik portal.</div>';
   if (!S.toko) return '<div class="kosong">Data produk belum bisa dimuat. Muat ulang halaman.</div>';
   const pr = daftarProduk(), mi = S.toko.minat || [];
-  const kpi = tileKpi('kotak', pr.length, 'Produk') + tileKpi('centang', pr.filter((p) => p.status === 'TERSEDIA').length, 'Dijual') + tileKpi('jam', pr.filter((p) => p.status === 'SEGERA').length, 'Segera hadir') + tileKpi('orang', mi.filter((m) => !m.dihubungi_pada).length, 'Minat', 'Belum dihubungi');
-  return hero({ judul: 'Produk & Aplikasi', sub: 'Semua aplikasi yang kamu jual di satu website. Produk baru mulai dari Disembunyikan atau Segera hadir; harga baru tampil setelah statusnya Dijual dan toko dibuka.', tombol: `<button type="button" class="btn btn-putih" data-p-baru>${ik('plus')}<span>Tambah produk</span></button>`, kpi }) +
+  const kpi = tileKpi('kotak', pr.length, 'Produk') + tileKpi('centang', pr.filter((p) => p.status === 'TERSEDIA').length, 'Dijual') + tileKpi('jam', pr.filter((p) => p.status === 'SEGERA').length, 'Segera hadir') + tileKpi('orang', mi.filter((m) => !m.dihubungi_pada).length, 'Minat', 'belum dihubungi');
+  return hero({ judul: 'Produk & Aplikasi', sub: 'Semua aplikasi yang kamu jual di satu website. Produk baru mulai dari Disembunyikan atau Segera hadir. Harga tampil setelah statusnya Dijual dan toko dibuka.', tombol: `<button type="button" class="btn btn-putih" data-p-baru>${ik('plus')}<span>Tambah produk</span></button><a class="btn btn-kaca" href="https://kgkproduction.my.id/produk.html${DEMO ? '?demo' : ''}" target="_blank" rel="noopener">${ik('web')}<span>Lihat katalog</span></a>`, kpi }) +
     `<div id="isiProduk">${isiProduk()}</div>`;
 }
-function kartuProduk(p) {
-  const pk = (S.toko.paket || []).filter((x) => (x.produk || 'kgk-basic') === p.kode), st = STATUS_PRODUK[p.status] || STATUS_PRODUK.SEMBUNYI;
-  const daftarPk = pk.length ? `<div class="gulir"><table><thead><tr><th class="kiri">Paket</th><th>Jenis</th><th class="kanan">Harga</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${pk.map((x) => `<tr class="${x.aktif ? '' : 'mati'}"><td class="kiri"><b>${esc(x.nama)}</b><small>${esc(x.keterangan || '')}</small></td><td>${x.bulan ? 'Langganan ' + x.bulan + ' bln' : 'Sekali bayar'}</td><td class="kanan">${rp(x.harga_rp)}${x.harga_coret > x.harga_rp ? `<small><s>${rp(x.harga_coret)}</s></small>` : ''}</td><td><span class="chip ${x.aktif ? 'hijau' : 'abu'}">${x.aktif ? 'Dijual' : 'Mati'}</span></td><td><span class="baris-tombol" style="margin:0;justify-content:center"><button type="button" class="btn btn-garis kecil" data-pk-ubah="${esc(x.kode)}">Ubah</button><button type="button" class="btn btn-bahaya kecil" data-pk-hapus="${esc(x.kode)}" aria-label="Hapus paket">${ik('silang')}</button></span></td></tr>`).join('')}</tbody></table></div>` : '<div class="kosong">Belum ada paket. Tambahkan paket sebelum produk dijual.</div>';
-  const formPk = PAKET_BARU && PAKET_BARU.produk === p.kode ? formPaket(PAKET_BARU) : '';
-  return `<section class="kartu produk-kartu" style="--warna-produk:${esc(p.warna || '#0f766e')}"><div class="produk-kepala"><span class="produk-ikon">${ikProduk(p.ikon)}</span><div style="min-width:0;flex:1"><b>${esc(p.nama)}</b><small>${esc(p.untuk || '')}${p.untuk && p.tagline ? ' · ' : ''}${esc(p.tagline || '')}</small></div><span class="chip ${st[0]}">${st[1]}</span></div>
-    <div class="produk-angka"><span><b>${p.jumlah_klinik || 0}</b> klinik</span><span><b>${p.jumlah_pesanan || 0}</b> pesanan</span><span><b>${p.jumlah_minat || 0}</b> minat</span>${p.halaman ? `<span>${ik('web')}${esc(p.halaman)}</span>` : ''}${p.demo ? `<span>${ik('mata')}demo</span>` : ''}</div>
-    ${daftarPk}${formPk}
-    <div class="isi-kartu baris-tombol" style="margin:0"><button type="button" class="btn btn-garis" data-pk-baru="${esc(p.kode)}">${ik('plus')}Tambah paket</button><button type="button" class="btn btn-utama" data-p-ubah="${esc(p.kode)}">${ik('atur')}Ubah produk</button></div></section>`;
+function kartuPaketItem(x) {
+  const per = x.bulan ? (x.bulan === 1 ? '/bulan' : `/${x.bulan} bulan`) : '';
+  return `<div class="pk-item${x.aktif ? '' : ' mati'}">
+    <div class="pk-atas"><span class="chip ${x.bulan ? 'biru' : 'ungu'} kecil-chip">${x.bulan ? 'Langganan' : 'Sekali bayar'}</span>${x.label_promo ? `<span class="pk-promo">${esc(x.label_promo)}</span>` : ''}</div>
+    <b class="pk-nama">${esc(x.nama)}</b>
+    <div class="pk-harga">${x.harga_coret > x.harga_rp ? `<s>${rp(x.harga_coret)}</s>` : ''}<b>${rp(x.harga_rp)}</b><small>${per}</small></div>
+    ${x.keterangan ? `<p>${esc(x.keterangan)}</p>` : ''}
+    <div class="pk-aksi"><label class="saklar kecil" title="${x.aktif ? 'Sedang dijual' : 'Tidak dijual'}"><input type="checkbox" data-pk-aktif="${esc(x.kode)}"${x.aktif ? ' checked' : ''}><span></span>${x.aktif ? 'Dijual' : 'Mati'}</label>
+      <span class="pk-tombol"><button type="button" class="ikon-kecil" data-pk-ubah="${esc(x.kode)}" aria-label="Ubah paket" title="Ubah paket">${ik('catatan')}</button><button type="button" class="ikon-kecil bahaya" data-pk-hapus="${esc(x.kode)}" aria-label="Hapus paket" title="Hapus paket">${ik('silang')}</button></span></div></div>`;
+}
+function kartuProduk(p, i, semua) {
+  const pk = paketProduk(p.kode), st = STATUS_PRODUK[p.status] || STATUS_PRODUK.SEMBUNYI, cek = cekProduk(p), n = cek.filter((c) => c[1]).length;
+  const aktif = pk.filter((x) => x.aktif), mulai = aktif.length ? Math.min(...aktif.map((x) => x.harga_rp)) : null;
+  return `<section class="kartu produk-v2" style="--wp:${esc(p.warna || '#0f766e')}">
+    <div class="pv2-kepala">
+      <span class="pv2-ikon">${ikProduk(p.ikon)}</span>
+      <div class="pv2-judul"><small>${esc(p.untuk || 'Belum diisi untuk siapa')}</small><b>${esc(p.nama)}</b>${p.tagline ? `<p>${esc(p.tagline)}</p>` : ''}</div>
+      <div class="pv2-kanan"><span class="chip ${st[0]}">${st[1]}</span>${mulai != null ? `<span class="pv2-mulai"><small>mulai</small>${rp(mulai)}</span>` : ''}</div>
+    </div>
+    <div class="pv2-status" role="group" aria-label="Status ${esc(p.nama)}">${Object.entries(STATUS_PRODUK).map(([k, v]) => `<button type="button" class="${p.status === k ? 'aktif ' + v[0] : ''}" data-p-status="${esc(p.kode)}" data-nilai="${k}">${v[1]}</button>`).join('')}</div>
+    <div class="pv2-angka"><span>${ik('klinik')}<b>${p.jumlah_klinik || 0}</b> klinik</span><span>${ik('pesanan')}<b>${p.jumlah_pesanan || 0}</b> pesanan</span><span>${ik('orang')}<b>${p.jumlah_minat || 0}</b> minat</span>
+      <span class="pv2-siap${n === cek.length ? ' penuh' : ''}" title="${esc(cek.map((c) => (c[1] ? '✓ ' : '✗ ') + c[0]).join('\n'))}">${ik(n === cek.length ? 'centang' : 'peringatan')}Kesiapan ${n}/${cek.length}</span></div>
+    ${n < cek.length ? `<div class="pv2-kurang">${cek.filter((c) => !c[1]).map((c) => `<span>${ik('plus')}${c[0]}</span>`).join('')}</div>` : ''}
+    <div class="pv2-paket-judul"><b>Paket &amp; harga</b><small>${pk.length} paket · ${aktif.length} dijual</small></div>
+    <div class="pk-grid">${pk.map(kartuPaketItem).join('')}<button type="button" class="pk-tambah" data-pk-baru="${esc(p.kode)}">${ik('plus')}<span>Tambah paket</span></button></div>
+    <div class="pv2-kaki">
+      <span class="pv2-urut"><button type="button" class="ikon-kecil" data-p-geser="${esc(p.kode)}:-1" aria-label="Geser ke kiri" title="Tampil lebih dulu"${i === 0 ? ' disabled' : ''}>${ik('kiri')}</button><button type="button" class="ikon-kecil" data-p-geser="${esc(p.kode)}:1" aria-label="Geser ke kanan" title="Tampil belakangan"${i === semua.length - 1 ? ' disabled' : ''}>${ik('kanan')}</button></span>
+      ${p.status !== 'SEMBUNYI' ? `<a class="btn btn-garis kecil" href="${esc(urlWebProduk(p))}${DEMO ? (p.halaman ? '?demo' : '&demo') : ''}" target="_blank" rel="noopener">${ik('web')}Lihat di website</a>` : ''}
+      ${p.demo ? `<a class="btn btn-garis kecil" href="https://kgkproduction.my.id/${esc(p.demo)}" target="_blank" rel="noopener">${ik('mata')}Demo</a>` : ''}
+      <button type="button" class="btn btn-utama kecil" data-p-ubah="${esc(p.kode)}">${ik('atur')}Ubah produk</button></div>
+  </section>`;
 }
 function formPaket(e) {
-  return `<form class="isi-kartu form-paket" id="formPaket"><h3 class="sub-judul" style="margin-top:0">${ik('pesanan')}${e.kode ? 'Ubah paket' : 'Paket baru'} · ${esc(namaProduk(e.produk))}</h3>
+  return `<dialog class="tanya dlg-lebar" id="dlgPaket"><form id="formPaket"><div class="tanya-kepala">${ik('pesanan')}<h2>${e.kode ? 'Ubah paket' : 'Paket baru'} · ${esc(namaProduk(e.produk))}</h2><button type="button" class="tutup-x" data-pk-batal aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="dlg-isi">
+    <div class="pilih-jenis" role="radiogroup" aria-label="Jenis paket"><label><input type="radio" name="jenis" value="SEKALI"${!e.bulan ? ' checked' : ''}><span>${ik('kunci')}<b>Sekali bayar</b><small>Lisensi permanen</small></span></label><label><input type="radio" name="jenis" value="LANGGANAN"${e.bulan ? ' checked' : ''}><span>${ik('kalender')}<b>Langganan</b><small>Bayar per periode</small></span></label></div>
     <div class="grid-2 rata">
       <label class="isian">Nama paket<input name="nama" required maxlength="80" placeholder="mis. Premium tahunan" value="${esc(e.nama || '')}"></label>
-      <label class="isian">Harga jual (Rp)<input name="harga_rp" required inputmode="numeric" value="${esc(e.harga_rp ?? '')}"></label>
-      <label class="isian">Jenis<select name="jenis"><option value="SEKALI"${!e.bulan ? ' selected' : ''}>Sekali bayar (permanen)</option><option value="LANGGANAN"${e.bulan ? ' selected' : ''}>Langganan</option></select></label>
-      <label class="isian">Masa langganan (bulan)<input name="bulan" inputmode="numeric" placeholder="mis. 1, 6 atau 12" value="${esc(e.bulan || '')}"></label>
-      <label class="isian">Harga coret (opsional)<input name="harga_coret" inputmode="numeric" value="${esc(e.harga_coret || '')}"></label>
-      <label class="isian">Label promo (opsional)<input name="label_promo" maxlength="40" value="${esc(e.label_promo || '')}"></label>
+      <label class="isian">Harga jual (Rp)<input name="harga_rp" required inputmode="numeric" placeholder="mis. 299000" value="${esc(e.harga_rp ?? '')}"></label>
+      <label class="isian isian-bulan">Masa langganan<select name="bulan">${[...new Set([1, 3, 6, 12, 24, Number(e.bulan) || 12])].sort((x, y) => x - y).map((b) => `<option value="${b}"${Number(e.bulan || 12) === b ? ' selected' : ''}>${b} bulan</option>`).join('')}</select></label>
+      <label class="isian">Harga coret (opsional)<input name="harga_coret" inputmode="numeric" placeholder="Harga sebelum diskon" value="${esc(e.harga_coret || '')}"></label>
+      <label class="isian">Label promo (opsional)<input name="label_promo" maxlength="40" placeholder="mis. Paling laris" value="${esc(e.label_promo || '')}"></label>
     </div>
-    <label class="isian" style="margin-top:10px">Keterangan singkat<input name="keterangan" maxlength="400" value="${esc(e.keterangan || '')}"></label>
-    <label class="saklar" style="margin-top:10px"><input type="checkbox" name="aktif"${e.aktif !== false ? ' checked' : ''}><span></span>Dijual</label>
-    <div class="baris-tombol"><button type="button" class="btn btn-garis" data-pk-batal>Batal</button><button type="submit" class="btn btn-utama">${ik('centang')}Simpan paket</button></div></form>`;
+    <label class="isian" style="margin-top:10px">Keterangan singkat<input name="keterangan" maxlength="400" placeholder="Apa saja yang didapat pembeli" value="${esc(e.keterangan || '')}"></label>
+    <label class="saklar" style="margin-top:12px"><input type="checkbox" name="aktif"${e.aktif !== false ? ' checked' : ''}><span></span>Dijual di website</label></div>
+    <div class="baris-tombol"><button type="button" class="btn btn-garis" data-pk-batal>Batal</button><button type="submit" class="btn btn-utama">${ik('centang')}Simpan paket</button></div></form></dialog>`;
+}
+function pratinjauProduk(e) {
+  const st = STATUS_PRODUK[e.status] || STATUS_PRODUK.SEMBUNYI;
+  return `<div class="pp-kartu" style="--wp:${esc(e.warna || '#0f766e')}"><div class="pp-atas"><span class="pp-ikon">${ikProduk(e.ikon)}</span><span class="chip ${st[0]} kecil-chip">${st[1]}</span></div><small>${esc(e.untuk || 'Untuk siapa')}</small><b>${esc(e.nama || 'Nama produk')}</b><p>${esc(e.tagline || 'Kalimat singkat produk tampil di sini.')}</p>${(e.fitur || []).length ? `<ul>${e.fitur.slice(0, 4).map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}<span class="pp-tombol">Lihat produk</span></div>`;
 }
 function formProduk(e) {
-  const baru = !e.kode;
-  return kartu('kotak', baru ? 'Produk baru' : 'Ubah ' + e.nama, `<form class="isi-kartu" id="formProduk">
-    <div class="grid-2 rata">
+  const baru = !e.kode, tab = (k) => (TAB_P === k ? '' : ' hidden');
+  const tabs = [['info', 'Info dasar', 'catatan'], ['tampilan', 'Tampilan', 'palet'], ['isi', 'Isi', 'bintang'], ['halaman', 'Halaman & demo', 'web']];
+  return `<dialog class="tanya dlg-produk" id="dlgProduk"><form id="formProduk" novalidate><div class="tanya-kepala">${ik('kotak')}<h2>${baru ? 'Produk baru' : 'Ubah ' + esc(e.nama)}</h2><button type="button" class="tutup-x" data-p-batal aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="dp-badan"><div class="dp-kiri">
+    <div class="tab-p" role="tablist">${tabs.map(([k, l, i]) => `<button type="button" role="tab" aria-selected="${TAB_P === k}" data-tab-p="${k}">${ik(i)}<span>${l}</span></button>`).join('')}</div>
+    <div data-panel-p="info"${tab('info')}>
       <label class="isian">Nama produk<input name="nama" required maxlength="60" placeholder="mis. KGK Bidan" value="${esc(e.nama || '')}"></label>
-      <label class="isian">Kode (untuk sistem)<input name="kode" required maxlength="30" placeholder="mis. kgk-bidan" value="${esc(e.kode || '')}"${baru ? '' : ' readonly'}><small>Huruf kecil, angka dan tanda minus. Tidak bisa diubah.</small></label>
+      <label class="isian">Kode (untuk sistem)<input name="kode" required maxlength="30" placeholder="otomatis dari nama" value="${esc(e.kode || '')}"${baru ? '' : ' readonly'}><small>${baru ? 'Terisi otomatis dari nama. Huruf kecil, angka dan tanda minus. Tidak bisa diubah nanti.' : 'Kode tidak bisa diubah.'}</small></label>
       <label class="isian">Untuk siapa<input name="untuk" maxlength="60" placeholder="mis. Bidan praktik mandiri" value="${esc(e.untuk || '')}"></label>
-      <label class="isian">Status<select name="status">${Object.entries(STATUS_PRODUK).map(([k, v]) => `<option value="${k}"${(e.status || 'SEMBUNYI') === k ? ' selected' : ''}>${v[1]}</option>`).join('')}</select><small>Dijual butuh minimal 1 paket aktif.</small></label>
-      <label class="isian">Ikon<select name="ikon">${Object.entries(IKON_PRODUK).map(([k, v]) => `<option value="${k}"${(e.ikon || 'aplikasi') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label class="isian">Warna<input name="warna" type="color" value="${esc(e.warna || '#0f766e')}"></label>
-      <label class="isian">Halaman khusus (opsional)<input name="halaman" maxlength="60" placeholder="mis. beli.html" value="${esc(e.halaman || '')}"><small>Kosong = halaman produk umum di website.</small></label>
-      <label class="isian">Folder demo (opsional)<input name="demo" maxlength="60" placeholder="mis. demo/" value="${esc(e.demo || '')}"></label>
-      <label class="isian">Urutan tampil<input name="urutan" inputmode="numeric" value="${esc(e.urutan ?? 0)}"></label>
+      <div class="isian"><span>Status</span><div class="seg-status">${Object.entries(STATUS_PRODUK).map(([k, v]) => `<label><input type="radio" name="status" value="${k}"${(e.status || 'SEMBUNYI') === k ? ' checked' : ''}><span class="${v[0]}">${v[1]}</span></label>`).join('')}</div><small>Dijual butuh minimal 1 paket aktif. Segera hadir menampilkan tombol "Kabari saya".</small></div>
     </div>
-    <label class="isian" style="margin-top:10px">Kalimat singkat (tagline)<input name="tagline" maxlength="140" value="${esc(e.tagline || '')}"></label>
-    <label class="isian" style="margin-top:10px">Deskripsi<textarea name="deskripsi" maxlength="1500" rows="3">${esc(e.deskripsi || '')}</textarea></label>
-    <label class="isian" style="margin-top:10px">Fitur utama (satu per baris, maks. 12)<textarea name="fitur" rows="4">${esc((e.fitur || []).join('\n'))}</textarea></label>
-    <div class="baris-tombol">${!baru && e.kode !== 'kgk-basic' ? `<button type="button" class="btn btn-bahaya" data-p-hapus="${esc(e.kode)}">${ik('silang')}Hapus produk</button>` : ''}<button type="button" class="btn btn-garis" data-p-batal>Batal</button><button type="submit" class="btn btn-utama">${ik('centang')}Simpan produk</button></div>
-  </form>`, '', 'tegas');
+    <div data-panel-p="tampilan"${tab('tampilan')}>
+      <div class="isian"><span>Ikon</span><div class="galeri-ikon">${Object.entries(IKON_PRODUK).map(([k, v]) => `<label title="${esc(v)}"><input type="radio" name="ikon" value="${k}"${(e.ikon || 'aplikasi') === k ? ' checked' : ''}><span>${ikProduk(k)}<small>${esc(v)}</small></span></label>`).join('')}</div></div>
+      <div class="isian"><span>Warna</span><div class="palet-warna">${WARNA_PRODUK.map((w) => `<button type="button" class="${(e.warna || '#0f766e').toLowerCase() === w ? 'aktif' : ''}" style="--w:${w}" data-p-warna="${w}" aria-label="Warna ${w}"></button>`).join('')}<label class="warna-sendiri" title="Warna lain"><input name="warna" type="color" value="${esc(e.warna || '#0f766e')}">${ik('palet')}</label></div></div>
+    </div>
+    <div data-panel-p="isi"${tab('isi')}>
+      <label class="isian">Kalimat singkat (tagline)<input name="tagline" maxlength="140" placeholder="Satu kalimat yang menjual" value="${esc(e.tagline || '')}"><small data-hitung="tagline">${(e.tagline || '').length}/140</small></label>
+      <label class="isian">Deskripsi<textarea name="deskripsi" maxlength="1500" rows="4" placeholder="Jelaskan masalah yang diselesaikan aplikasi ini">${esc(e.deskripsi || '')}</textarea></label>
+      <div class="isian"><span>Fitur utama <small class="redup">(maks. 12)</small></span><div class="fitur-chip" data-fitur-daftar>${(e.fitur || []).map((f, i) => `<span>${esc(f)}<button type="button" data-fitur-hapus="${i}" aria-label="Hapus fitur">×</button></span>`).join('')}</div>
+        <div class="fitur-tambah"><input data-fitur-baru maxlength="80" placeholder="Ketik fitur lalu tekan Enter"><button type="button" class="btn btn-garis kecil" data-fitur-tambah>${ik('plus')}Tambah</button></div></div>
+    </div>
+    <div data-panel-p="halaman"${tab('halaman')}>
+      <label class="isian">Halaman khusus (opsional)<input name="halaman" maxlength="60" placeholder="mis. beli.html" value="${esc(e.halaman || '')}"><small>Kosong = halaman produk umum (produk.html?p=kode).</small></label>
+      <label class="isian">Folder demo (opsional)<input name="demo" maxlength="60" placeholder="mis. demo/" value="${esc(e.demo || '')}"><small>Folder di website, misalnya demo/. Kosongkan bila belum ada demo.</small></label>
+      <p class="catatan-kecil">Urutan tampil diatur dengan tombol panah di kartu produk.</p>
+    </div>
+    </div><div class="dp-kanan"><small class="redup">Pratinjau di website</small><div data-pratinjau-p>${pratinjauProduk(e)}</div></div></div>
+    <div class="baris-tombol">${!baru && e.kode !== 'kgk-basic' ? `<button type="button" class="btn btn-bahaya" data-p-hapus="${esc(e.kode)}" style="margin-right:auto">${ik('silang')}Hapus produk</button>` : ''}<button type="button" class="btn btn-garis" data-p-batal>Batal</button><button type="submit" class="btn btn-utama">${ik('centang')}Simpan produk</button></div>
+  </form></dialog>`;
+}
+function ambilFormProduk(f) {
+  const v = (n) => ((f.elements[n] && f.elements[n].value) || '').trim();
+  return { kode: v('kode').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''), nama: v('nama'), untuk: v('untuk'), status: v('status') || 'SEMBUNYI', ikon: v('ikon') || 'aplikasi', warna: v('warna') || '#0f766e', halaman: v('halaman'), demo: v('demo'), urutan: EDIT_P.urutan ?? 0, tagline: v('tagline'), deskripsi: v('deskripsi'), fitur: (EDIT_P.fitur || []).slice(0, 12) };
 }
 function tabelMinat() {
-  const mi = S.toko.minat || [];
-  const isi = mi.length ? `<div class="gulir"><table><thead><tr><th class="kiri">Nama</th><th>Produk</th><th>Kota</th><th>Masuk</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${mi.map((m) => `<tr><td class="kiri"><b>${esc(m.nama)}</b><small>${esc(m.profesi || '')}${m.catatan ? ' · ' + esc(m.catatan) : ''}</small></td><td>${esc(namaProduk(m.produk))}</td><td>${esc(m.kota || '—')}</td><td>${relatif(m.dibuat_pada)}</td><td><span class="chip ${m.dihubungi_pada ? 'hijau' : 'kuning'}">${m.dihubungi_pada ? 'Sudah dihubungi' : 'Belum'}</span></td><td><span class="baris-tombol" style="margin:0;justify-content:center"><a class="btn btn-garis kecil" target="_blank" rel="noopener" href="https://wa.me/${esc(m.whatsapp)}?text=${encodeURIComponent('Halo ' + m.nama + ', terima kasih sudah mendaftar untuk ' + namaProduk(m.produk) + '.')}">${ik('wa')}WA</a><button type="button" class="btn btn-garis kecil" data-m-tandai="${m.id}" data-sudah="${m.dihubungi_pada ? 0 : 1}">${m.dihubungi_pada ? 'Batal tandai' : 'Tandai dihubungi'}</button><button type="button" class="btn btn-bahaya kecil" data-m-hapus="${m.id}" aria-label="Hapus">${ik('silang')}</button></span></td></tr>`).join('')}</tbody></table></div>` : '<div class="kosong">Belum ada yang mendaftar "Kabari saya".</div>';
-  return kartu('orang', 'Daftar minat "Kabari saya"', `<div class="isi-kartu"><small class="redup">Pengunjung website yang ingin dikabari saat produk Segera hadir mulai dijual. Hanya nama, WhatsApp, kota dan profesi.</small></div>` + isi, `<span class="pil-garis" style="cursor:default">${mi.length} orang</span>`, 'tegas');
+  const semua = S.toko.minat || [];
+  const mi = semua.filter((m) => (!MINAT_SARING.produk || m.produk === MINAT_SARING.produk) && (MINAT_SARING.status === 'SEMUA' || (MINAT_SARING.status === 'BELUM') === !m.dihubungi_pada));
+  const produkMinat = [...new Set(semua.map((m) => m.produk))];
+  const nB = semua.filter((m) => !m.dihubungi_pada).length;
+  const wa = (m) => `https://wa.me/${esc(nomorWa(m.whatsapp) || m.whatsapp)}?text=${encodeURIComponent('Halo ' + m.nama + ', terima kasih sudah mendaftar untuk ' + namaProduk(m.produk) + '. ' + (((daftarProduk().find((p) => p.kode === m.produk) || {}).status === 'TERSEDIA') ? 'Kabar baik, aplikasinya sudah bisa dibeli: ' + urlWebProduk(daftarProduk().find((p) => p.kode === m.produk)) : 'Kami akan kabari begitu aplikasinya siap.'))}`;
+  const saring = semua.length ? `<div class="isi-kartu bar-cari"><select class="pilih-kecil" data-minat-produk aria-label="Produk"><option value="">Semua produk</option>${produkMinat.map((k) => `<option value="${esc(k)}"${MINAT_SARING.produk === k ? ' selected' : ''}>${esc(namaProduk(k))}</option>`).join('')}</select>
+    <div class="saring-pesan" style="margin:0">${[['BELUM', `Belum dihubungi (${nB})`], ['SUDAH', `Sudah (${semua.length - nB})`], ['SEMUA', `Semua (${semua.length})`]].map(([k, l]) => `<button type="button" class="pil-garis${MINAT_SARING.status === k ? ' aktif' : ''}" data-minat-status="${k}">${l}</button>`).join('')}</div>
+    <button type="button" class="btn btn-garis kecil" data-minat-csv style="margin-left:auto">${ik('kotak')}Unduh CSV</button></div>` : '';
+  const kartuM = mi.map((m) => `<div class="minat-item"><span class="avatar-m">${esc((m.nama || '?').trim().charAt(0).toUpperCase())}</span><div class="mi-info"><b>${esc(m.nama)}</b><small>${esc(m.profesi || 'Profesi tidak diisi')} · ${esc(m.kota || 'kota —')} · ${relatif(m.dibuat_pada)}</small><small class="mi-produk">${esc(namaProduk(m.produk))}${m.catatan ? ' · ' + esc(m.catatan) : ''}</small></div>
+    <span class="chip ${m.dihubungi_pada ? 'hijau' : 'kuning'}">${m.dihubungi_pada ? 'Sudah dihubungi' : 'Belum'}</span>
+    <span class="mi-aksi"><a class="btn btn-garis kecil" target="_blank" rel="noopener" href="${wa(m)}">${ik('wa')}WA</a><button type="button" class="btn btn-garis kecil" data-m-tandai="${m.id}" data-sudah="${m.dihubungi_pada ? 0 : 1}">${m.dihubungi_pada ? 'Batal tandai' : ik('centang') + 'Tandai'}</button><button type="button" class="ikon-kecil bahaya" data-m-hapus="${m.id}" aria-label="Hapus" title="Hapus">${ik('silang')}</button></span></div>`).join('');
+  const isi = semua.length ? saring + (mi.length ? `<div class="isi-kartu daftar-minat">${kartuM}</div>` : '<div class="kosong">Tidak ada data di saringan ini.</div>') : `<div class="kosong-besar"><span class="kb-ik">${ik('orang')}</span><b>Belum ada yang mendaftar "Kabari saya"</b><small>Pasang status Segera hadir pada produk baru. Pengunjung website bisa menitipkan nomor WA supaya dikabari saat produk dijual.</small></div>`;
+  return kartu('orang', 'Daftar minat "Kabari saya"', `<div class="isi-kartu"><small class="redup">Pengunjung website yang ingin dikabari saat produk Segera hadir mulai dijual. Hanya nama, WhatsApp, kota dan profesi.</small></div>` + isi, `<span class="pil-garis" style="cursor:default">${semua.length} orang</span>`, 'tegas');
 }
 function isiProduk() {
-  return (EDIT_P ? formProduk(EDIT_P) : '') + `<div class="grid-produk">${daftarProduk().map(kartuProduk).join('')}</div>` + tabelMinat();
+  const pr = daftarProduk(), tampil = pr.filter((p) => PRODUK_SARING === 'SEMUA' || p.status === PRODUK_SARING);
+  const saring = `<div class="saring-pesan saring-produk">${[['SEMUA', 'Semua', pr.length], ...Object.entries(STATUS_PRODUK).map(([k, v]) => [k, v[1], pr.filter((p) => p.status === k).length])].map(([k, l, n]) => `<button type="button" class="pil-garis${PRODUK_SARING === k ? ' aktif' : ''}" data-p-saring="${k}">${l} <b>${n}</b></button>`).join('')}</div>`;
+  return saring + `<div class="grid-produk-v2">${tampil.map((p) => kartuProduk(p, pr.indexOf(p), pr)).join('')}<button type="button" class="produk-tambah" data-p-baru>${ik('plus')}<b>Tambah produk</b><small>Aplikasi untuk profesi lain, misalnya bidan atau psikolog</small></button></div>` + tabelMinat() +
+    (EDIT_P ? formProduk(EDIT_P) : '') + (PAKET_BARU ? formPaket(PAKET_BARU) : '');
 }
 function simpanDemoToko() { localStorage.setItem('kgk-portal-toko-demo', JSON.stringify(S.toko)); }
 async function rpcToko(nama, arg, demo) {
   if (DEMO) { demo(); simpanDemoToko(); return; }
   const r = await sb.rpc(nama, arg); if (r.error) throw new Error(r.error.message); S.toko = r.data;
 }
-const gambarProduk = () => { const el = $('#isiProduk'); if (el) el.innerHTML = isiProduk(); };
+const gambarProduk = () => {
+  const el = $('#isiProduk'); if (!el) return;
+  el.innerHTML = isiProduk();
+  for (const [id, tutup] of [['#dlgProduk', () => { EDIT_P = null; }], ['#dlgPaket', () => { PAKET_BARU = null; }]]) {
+    const d = el.querySelector(id); if (!d) continue;
+    d.addEventListener('cancel', (ev) => { ev.preventDefault(); tutup(); gambarProduk(); });
+    d.showModal();
+    if (id === '#dlgPaket') segarkanJenisPaket(d);
+  }
+};
+const KUNCI_PRODUK = ['kode', 'nama', 'untuk', 'status', 'ikon', 'warna', 'halaman', 'demo', 'urutan', 'tagline', 'deskripsi', 'fitur'];
+const isiProdukDari = (p, ubah = {}) => { const o = {}; KUNCI_PRODUK.forEach((k) => { o[k] = p[k] ?? (k === 'fitur' ? [] : k === 'urutan' ? 0 : ''); }); return { ...o, ...ubah }; };
+async function simpanProdukRpc(isi) {
+  await rpcToko('admin_simpan_produk', { p: isi }, () => { const i = S.toko.produk.findIndex((p) => p.kode === isi.kode); if (i >= 0) S.toko.produk[i] = { ...S.toko.produk[i], ...isi }; else S.toko.produk.push({ ...isi, jumlah_klinik: 0, jumlah_pesanan: 0, jumlah_minat: 0 }); S.toko.produk.sort((a, b) => a.urutan - b.urutan); });
+}
+function segarkanJenisPaket(d) { const f = d.querySelector('form'); const lgn = f.elements.jenis.value === 'LANGGANAN'; d.querySelector('.isian-bulan').hidden = !lgn; }
+function segarkanPratinjauProduk() {
+  const f = $('#formProduk'); if (!f) return;
+  const e = ambilFormProduk(f), w = $('[data-pratinjau-p]'); if (w) w.innerHTML = pratinjauProduk(e);
+  const h = f.querySelector('[data-hitung="tagline"]'); if (h) h.textContent = e.tagline.length + '/140';
+}
+function gambarFitur() {
+  const el = $('[data-fitur-daftar]'); if (el) el.innerHTML = (EDIT_P.fitur || []).map((f, i) => `<span>${esc(f)}<button type="button" data-fitur-hapus="${i}" aria-label="Hapus fitur">×</button></span>`).join('');
+  segarkanPratinjauProduk();
+}
+function tambahFitur() {
+  const inp = $('[data-fitur-baru]'); if (!inp) return; const t = inp.value.trim(); if (!t) return;
+  EDIT_P.fitur = EDIT_P.fitur || []; if (EDIT_P.fitur.length >= 12) return toast('Maksimal 12 fitur.', true);
+  EDIT_P.fitur.push(t); inp.value = ''; gambarFitur(); inp.focus();
+}
+document.addEventListener('input', (e) => {
+  const f = e.target.closest && e.target.closest('#formProduk'); if (!f) return;
+  if (e.target.name === 'nama' && !EDIT_P.kode && !f.elements.kode.dataset.manual) f.elements.kode.value = e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
+  if (e.target.name === 'kode') f.elements.kode.dataset.manual = '1';
+  if (e.target.name === 'warna') f.querySelectorAll('[data-p-warna]').forEach((b) => b.classList.remove('aktif'));
+  segarkanPratinjauProduk();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-fitur-baru]')) { e.preventDefault(); tambahFitur(); } });
+document.addEventListener('change', async (e) => {
+  const t = e.target; if (!t.matches) return;
+  if (t.closest('#formPaket') && t.name === 'jenis') return segarkanJenisPaket(t.closest('dialog'));
+  if (t.closest('#formProduk')) return segarkanPratinjauProduk();
+  if (t.matches('[data-minat-produk]')) { MINAT_SARING.produk = t.value; return gambarProduk(); }
+  if (t.matches('[data-pk-aktif]')) {
+    const x = S.toko.paket.find((y) => y.kode === t.dataset.pkAktif); if (!x) return;
+    const pr = daftarProduk().find((y) => y.kode === (x.produk || 'kgk-basic'));
+    if (!t.checked && pr && pr.status === 'TERSEDIA' && !S.toko.paket.some((y) => (y.produk || 'kgk-basic') === pr.kode && y.aktif && y.kode !== x.kode)) { t.checked = true; return toast('Ini paket aktif terakhir produk yang sedang dijual. Ubah status produk dulu.', true); }
+    try { const isi = { ...x, produk: x.produk || 'kgk-basic', aktif: t.checked }; await rpcToko('admin_simpan_paket', { p: isi }, () => { x.aktif = t.checked; }); gambarProduk(); toast(`${x.nama} ${t.checked ? 'dijual lagi' : 'tidak dijual'}.`); } catch (er) { t.checked = !t.checked; toast('Gagal: ' + er.message, true); }
+  }
+});
 document.addEventListener('submit', async (e) => {
   const f = e.target;
   if (f.id === 'formProduk') {
     e.preventDefault();
-    const v = (n) => (f.elements[n].value || '').trim();
-    const isi = { kode: v('kode').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''), nama: v('nama'), untuk: v('untuk'), status: v('status'), ikon: v('ikon'), warna: v('warna'), halaman: v('halaman'), demo: v('demo'), urutan: Number(v('urutan')) || 0, tagline: v('tagline'), deskripsi: v('deskripsi'), fitur: v('fitur').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 12) };
+    const isi = ambilFormProduk(f);
+    if (isi.nama.length < 2) { TAB_P = 'info'; return toast('Isi nama produk.', true); }
     if (isi.kode.length < 3) return toast('Kode produk minimal 3 huruf.', true);
     if (!EDIT_P.kode && daftarProduk().some((p) => p.kode === isi.kode)) return toast('Kode produk sudah dipakai.', true);
     if (isi.status === 'TERSEDIA' && !(S.toko.paket || []).some((x) => x.produk === isi.kode && x.aktif)) return toast('Tambahkan minimal satu paket aktif sebelum produk dijual.', true);
     try {
-      await rpcToko('admin_simpan_produk', { p: isi }, () => { const i = S.toko.produk.findIndex((p) => p.kode === isi.kode); if (i >= 0) S.toko.produk[i] = { ...S.toko.produk[i], ...isi }; else S.toko.produk.push({ ...isi, jumlah_klinik: 0, jumlah_pesanan: 0, jumlah_minat: 0 }); S.toko.produk.sort((a, b) => a.urutan - b.urutan); });
+      await simpanProdukRpc(isi);
       EDIT_P = null; gambarProduk(); toast(isi.nama + ' disimpan.' + (DEMO ? ' (mode demo)' : ''));
     } catch (er) { toast('Gagal simpan: ' + er.message, true); }
   } else if (f.id === 'formPaket') {
@@ -1163,19 +1276,46 @@ document.addEventListener('click', async (e) => {
   const b = (n) => e.target.closest(`[data-${n}]`);
   let x;
   try {
-    if (b('p-baru')) { EDIT_P = { status: 'SEMBUNYI', ikon: 'aplikasi', warna: '#0f766e', urutan: daftarProduk().length + 1 }; gambarProduk(); $('#formProduk').scrollIntoView({ block: 'start' }); }
-    else if ((x = b('p-ubah'))) { EDIT_P = { ...daftarProduk().find((p) => p.kode === x.dataset.pUbah) }; gambarProduk(); $('#formProduk').scrollIntoView({ block: 'start' }); }
+    if (b('p-baru')) { TAB_P = 'info'; EDIT_P = { status: 'SEMBUNYI', ikon: 'aplikasi', warna: '#0f766e', urutan: daftarProduk().length + 1, fitur: [] }; gambarProduk(); }
+    else if ((x = b('p-ubah'))) { TAB_P = 'info'; const p = daftarProduk().find((y) => y.kode === x.dataset.pUbah); EDIT_P = { ...p, fitur: [...(p.fitur || [])] }; gambarProduk(); }
     else if (b('p-batal')) { EDIT_P = null; gambarProduk(); }
+    else if ((x = b('tab-p'))) { TAB_P = x.dataset.tabP; document.querySelectorAll('[data-tab-p]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tabP === TAB_P))); document.querySelectorAll('[data-panel-p]').forEach((p) => (p.hidden = p.dataset.panelP !== TAB_P)); }
+    else if ((x = b('p-warna'))) { const f = $('#formProduk'); f.elements.warna.value = x.dataset.pWarna; f.querySelectorAll('[data-p-warna]').forEach((y) => y.classList.toggle('aktif', y === x)); segarkanPratinjauProduk(); }
+    else if (b('fitur-tambah')) tambahFitur();
+    else if ((x = b('fitur-hapus'))) { EDIT_P.fitur.splice(Number(x.dataset.fiturHapus), 1); gambarFitur(); }
+    else if ((x = b('p-saring'))) { PRODUK_SARING = x.dataset.pSaring; gambarProduk(); }
+    else if ((x = b('minat-status'))) { MINAT_SARING.status = x.dataset.minatStatus; gambarProduk(); }
+    else if (b('minat-csv')) {
+      const kol = ['nama', 'whatsapp', 'profesi', 'kota', 'produk', 'catatan', 'dibuat_pada', 'dihubungi_pada'];
+      const sel = (v) => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+      const csv = '\ufeff' + [kol.join(','), ...(S.toko.minat || []).map((r) => kol.map((k) => sel(k === 'produk' ? namaProduk(r[k]) : r[k])).join(','))].join('\r\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'minat-produk-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+    else if ((x = b('p-status'))) {
+      const p = daftarProduk().find((y) => y.kode === x.dataset.pStatus), st = x.dataset.nilai; if (!p || p.status === st) return;
+      if (st === 'TERSEDIA' && !paketProduk(p.kode).some((y) => y.aktif)) return toast('Tambahkan minimal satu paket aktif sebelum produk dijual.', true);
+      if (st === 'SEMBUNYI' && p.status === 'TERSEDIA' && !(await tanya({ judul: 'Sembunyikan ' + p.nama + '?', teks: 'Produk hilang dari website dan tidak bisa dibeli. Klinik yang sudah memakai tidak terpengaruh.', ya: 'Sembunyikan', bahaya: true }))) return;
+      await simpanProdukRpc(isiProdukDari(p, { status: st })); gambarProduk(); toast(p.nama + ': ' + STATUS_PRODUK[st][1] + '.');
+    }
+    else if ((x = b('p-geser'))) {
+      const [k, arah] = x.dataset.pGeser.split(':'), pr = [...daftarProduk()], i = pr.findIndex((y) => y.kode === k), j = i + Number(arah);
+      if (i < 0 || j < 0 || j >= pr.length) return;
+      [pr[i], pr[j]] = [pr[j], pr[i]];
+      for (let n = 0; n < pr.length; n++) if (pr[n].urutan !== n + 1) await simpanProdukRpc(isiProdukDari(pr[n], { urutan: n + 1 }));
+      gambarProduk();
+    }
     else if ((x = b('p-hapus'))) {
       const k = x.dataset.pHapus;
+      if (!(await tanya({ judul: 'Hapus produk ini?', teks: 'Produk, semua paketnya dan daftar minatnya dihapus. Produk yang sudah punya klinik atau pesanan tidak bisa dihapus.', ya: 'Hapus produk', bahaya: true }))) return;
       await rpcToko('admin_hapus_produk', { p_kode: k }, () => { const p = daftarProduk().find((y) => y.kode === k); if (p.jumlah_klinik || p.jumlah_pesanan) throw new Error('Produk ini sudah punya klinik atau pesanan. Ubah statusnya ke Disembunyikan saja.'); S.toko.produk = S.toko.produk.filter((y) => y.kode !== k); S.toko.paket = S.toko.paket.filter((y) => y.produk !== k); S.toko.minat = (S.toko.minat || []).filter((y) => y.produk !== k); });
       EDIT_P = null; gambarProduk(); toast('Produk dihapus.');
     }
-    else if ((x = b('pk-baru'))) { PAKET_BARU = { produk: x.dataset.pkBaru, aktif: true }; gambarProduk(); $('#formPaket').scrollIntoView({ block: 'center' }); }
-    else if ((x = b('pk-ubah'))) { PAKET_BARU = { ...S.toko.paket.find((y) => y.kode === x.dataset.pkUbah) }; PAKET_BARU.produk = PAKET_BARU.produk || 'kgk-basic'; gambarProduk(); $('#formPaket').scrollIntoView({ block: 'center' }); }
+    else if ((x = b('pk-baru'))) { PAKET_BARU = { produk: x.dataset.pkBaru, aktif: true, urutan: paketProduk(x.dataset.pkBaru).length + 1 }; gambarProduk(); }
+    else if ((x = b('pk-ubah'))) { PAKET_BARU = { ...S.toko.paket.find((y) => y.kode === x.dataset.pkUbah) }; PAKET_BARU.produk = PAKET_BARU.produk || 'kgk-basic'; gambarProduk(); }
     else if (b('pk-batal')) { PAKET_BARU = null; gambarProduk(); }
     else if ((x = b('pk-hapus'))) {
       const k = x.dataset.pkHapus, h = S.toko.paket.find((y) => y.kode === k);
+      if (!(await tanya({ judul: 'Hapus paket ' + h.nama + '?', teks: 'Paket hilang dari website. Pesanan lama yang memakai paket ini tetap tersimpan. Kalau hanya ingin berhenti menjual sementara, matikan saklar Dijual saja.', ya: 'Hapus paket', bahaya: true }))) return;
       await rpcToko('admin_hapus_paket', { p_kode: k }, () => { const pr = daftarProduk().find((y) => y.kode === h.produk); if (pr && pr.status === 'TERSEDIA' && !S.toko.paket.some((y) => y.produk === h.produk && y.aktif && y.kode !== k)) throw new Error('Ini paket aktif terakhir produk yang sedang dijual. Ubah status produk dulu.'); S.toko.paket = S.toko.paket.filter((y) => y.kode !== k); });
       gambarProduk(); toast('Paket ' + h.nama + ' dihapus.');
     }
