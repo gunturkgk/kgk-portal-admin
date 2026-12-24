@@ -4,7 +4,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1.4.4';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
-const VERSI_PORTAL = 'V1.7.38';
+const VERSI_PORTAL = 'V1.7.39';
 // supabase-js 2.49.4 disalin ke vendor/ (UMD, window.supabase) supaya tidak bergantung CDN.
 const createClient = DEMO ? null : window.supabase && window.supabase.createClient;
 if (!DEMO && !createClient) document.getElementById('isi').innerHTML = '<div class="kosong">Pustaka Supabase gagal dimuat. Muat ulang halaman.</div>';
@@ -1138,7 +1138,7 @@ function kartuProduk(p, i, semua) {
       <div class="pv2-kanan"><span class="chip ${st[0]}">${st[1]}</span>${mulai != null ? `<span class="pv2-mulai"><small>mulai</small>${rp(mulai)}</span>` : ''}</div>
     </div>
     <div class="pv2-status" role="group" aria-label="Status ${esc(p.nama)}">${Object.entries(STATUS_PRODUK).map(([k, v]) => `<button type="button" class="${p.status === k ? 'aktif ' + v[0] : ''}" data-p-status="${esc(p.kode)}" data-nilai="${k}">${v[1]}</button>`).join('')}</div>
-    <div class="pv2-angka"><span>${ik('klinik')}<b>${p.jumlah_klinik || 0}</b> klinik</span><span>${ik('pesanan')}<b>${p.jumlah_pesanan || 0}</b> pesanan</span><span>${ik('orang')}<b>${p.jumlah_minat || 0}</b> minat</span>${(p.ekstra || {}).coba_hari ? `<span>${ik('jam')}<b>${p.ekstra.coba_hari}</b> hari coba</span>` : ''}
+    <div class="pv2-angka"><span>${ik('klinik')}<b>${p.jumlah_klinik || 0}</b> klinik</span><span>${ik('pesanan')}<b>${p.jumlah_pesanan || 0}</b> pesanan</span><span>${ik('orang')}<b>${p.jumlah_minat || 0}</b> minat</span>${(p.ekstra || {}).coba_hari ? `<span>${ik('jam')}<b>${p.ekstra.coba_hari}</b> hari coba</span>` : ''}${p.aplikasi && p.aplikasi !== p.kode ? `<span title="Kode aktivasi, pemasangan dan pembaruan memakai aplikasi ${esc(namaProduk(p.aplikasi))}">${ik('server')}Aplikasi ${esc(namaProduk(p.aplikasi))}</span>` : ''}
       <span class="pv2-siap${n === cek.length ? ' penuh' : ''}" title="${esc(cek.map((c) => (c[1] ? '✓ ' : '✗ ') + c[0]).join('\n'))}">${ik(n === cek.length ? 'centang' : 'peringatan')}Kesiapan ${n}/${cek.length}</span></div>
     ${n < cek.length ? `<div class="pv2-kurang">${cek.filter((c) => !c[1]).map((c) => `<span>${ik('plus')}${c[0]}</span>`).join('')}</div>` : ''}
     ${grafikProduk(p)}
@@ -1146,7 +1146,7 @@ function kartuProduk(p, i, semua) {
     <div class="pk-grid">${pk.map(kartuPaketItem).join('')}<button type="button" class="pk-tambah" data-pk-baru="${esc(p.kode)}">${ik('plus')}<span>Tambah paket</span></button></div>
     <div class="pv2-kaki">
       <span class="pv2-urut"><button type="button" class="ikon-kecil" data-p-geser="${esc(p.kode)}:-1" aria-label="Geser ke kiri" title="Tampil lebih dulu"${i === 0 ? ' disabled' : ''}>${ik('kiri')}</button><button type="button" class="ikon-kecil" data-p-geser="${esc(p.kode)}:1" aria-label="Geser ke kanan" title="Tampil belakangan"${i === semua.length - 1 ? ' disabled' : ''}>${ik('kanan')}</button></span>
-      ${p.status !== 'SEMBUNYI' ? `<a class="btn btn-garis kecil" href="${esc(urlWebProduk(p))}${DEMO ? (p.halaman ? '?demo' : '&demo') : ''}" target="_blank" rel="noopener">${ik('web')}Lihat di website</a>` : ''}
+      ${p.status !== 'SEMBUNYI' ? `<a class="btn btn-garis kecil" href="${esc(urlWebProduk(p))}${DEMO ? (urlWebProduk(p).includes('?') ? '&demo' : '?demo') : ''}" target="_blank" rel="noopener">${ik('web')}Lihat di website</a>` : ''}
       ${p.demo ? `<a class="btn btn-garis kecil" href="https://kgkproduction.my.id/${esc(p.demo)}" target="_blank" rel="noopener">${ik('mata')}Demo</a>` : ''}
       <button type="button" class="btn btn-utama kecil" data-p-ubah="${esc(p.kode)}">${ik('atur')}Ubah produk</button></div>
   </section>`;
@@ -1196,7 +1196,7 @@ function formProduk(e) {
     <div data-panel-p="banding"${tab('banding')}><div data-banding-p>${panelBandingP()}</div></div>
     <div data-panel-p="coba"${tab('coba')}>${panelCobaP(e)}</div>
     <div data-panel-p="halaman"${tab('halaman')}>
-      <label class="isian">Halaman khusus (opsional)<input name="halaman" maxlength="60" placeholder="mis. beli.html" value="${esc(e.halaman || '')}"><small>Kosong = halaman produk umum (produk.html?p=kode).</small></label>
+      <label class="isian">Halaman khusus (opsional)<input name="halaman" maxlength="60" placeholder="mis. beli.html" value="${esc(e.halaman || '')}"><small>Kosong = halaman produk umum (produk.html?p=kode). Isi beli.html?p=kode untuk halaman beli lengkap seperti Pro Dental.</small></label>
       <label class="isian">Folder demo (opsional)<input name="demo" maxlength="60" placeholder="mis. demo/" value="${esc(e.demo || '')}"><small>Folder di website, misalnya demo/. Kosongkan bila belum ada demo.</small></label>
       <p class="catatan-kecil">Urutan tampil diatur dengan tombol panah di kartu produk.</p>
     </div>
@@ -2308,7 +2308,7 @@ document.addEventListener('change', async (e) => {
 });
 // V1.7.38: tagihan untuk klinik yang sudah terdaftar (upgrade Lite, perpanjangan, lanjut dari masa coba).
 function teksTagihan(kl, r) {
-  const link = `${URL_TOKO}?bayar=${encodeURIComponent(r.nomor)}&wa=${encodeURIComponent(r.whatsapp)}`;
+  const link = `${URL_TOKO}?bayar=${encodeURIComponent(r.nomor)}&wa=${encodeURIComponent(r.whatsapp)}${kl.produk && kl.produk !== 'kgk-basic' ? '&p=' + encodeURIComponent(kl.produk) : ''}`;
   return `Halo ${kl.nama_pemilik || ''}, berikut tagihan ${namaProduk(kl.produk)} untuk ${kl.nama}.\n\nNo. tagihan: ${r.nomor}\nPaket: ${r.paket} (${labelJenis({ jenis: r.jenis }, kl)})\n${r.diskon_rp ? `Harga normal: ${rp(r.harga_normal_rp)}\nPotongan${r.jenis === 'UPGRADE' ? ' upgrade' : ''}: -${rp(r.diskon_rp)}\n` : ''}Total bayar: ${rp(r.harga_rp)}\n\nCara bayar dan kirim bukti: ${link}\n\nSetelah pembayaran kami cek, paket di aplikasi klinik diperbarui otomatis. Tidak perlu pasang ulang. Terima kasih. Tim KGK`;
 }
 function dialogTagihan(kl) {
