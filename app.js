@@ -1710,3 +1710,36 @@ function jam() {
 }
 window.addEventListener('hashchange', router);
 mulai().catch((e) => { console.error(e); $('#isi').innerHTML = `<div class="kosong">Portal gagal dibuka: ${esc(e.message || e)}</div>`; });
+
+// Tombol WhatsApp: pilih WhatsApp, WhatsApp Business, atau WhatsApp Web (sama seperti Booking di KGK Pro Dental).
+const WA_ANDROID = /Android/i.test(navigator.userAgent);
+function tautanWa(jenis, phone, text) {
+  const t = encodeURIComponent(text), q = `phone=${phone}&text=${t}`, waMe = `https://wa.me/${phone}${text ? `?text=${t}` : ''}`;
+  if (jenis === 'web') return `https://web.whatsapp.com/send?${q}`;
+  if (WA_ANDROID) return `intent://send?${q}#Intent;scheme=whatsapp;package=${jenis === 'bisnis' ? 'com.whatsapp.w4b' : 'com.whatsapp'};S.browser_fallback_url=${encodeURIComponent(waMe)};end`;
+  if (jenis === 'bisnis') return `whatsapp://send?${q}`;
+  return waMe;
+}
+function pilihWa(phone, text) {
+  let akhir = ''; try { akhir = localStorage.getItem('kgkPilihWa') || ''; } catch (_) {}
+  const opsi = [['biasa', 'WhatsApp', 'Aplikasi WhatsApp biasa'], ['bisnis', 'WhatsApp Business', WA_ANDROID ? 'Aplikasi WA Business' : 'Aplikasi WA (Business/desktop)'], ['web', 'WhatsApp Web', 'Buka di browser']];
+  const d = document.createElement('dialog'); d.className = 'pilih-wa'; d.setAttribute('aria-label', 'Kirim lewat WhatsApp');
+  d.innerHTML = `<header><span class="pw-ik">${ik('wa')}</span><div><b>Kirim lewat</b><small>Ke +${esc(phone)}</small></div><button type="button" class="pw-x" data-pw-x aria-label="Tutup">×</button></header>
+    <div class="pw-op">${opsi.map(([k, j, s]) => `<button type="button" data-pw="${k}"${k === akhir ? ' data-akhir' : ''}><span class="pw-ik">${ik('wa')}</span><span><b>${j}</b><small>${s}</small></span></button>`).join('')}</div>`;
+  document.body.append(d);
+  const tutup = () => { d.close(); d.remove(); };
+  d.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-pw]');
+    if (b) { const k = b.dataset.pw; try { localStorage.setItem('kgkPilihWa', k); } catch (_) {} tutup(); const url = tautanWa(k, phone, text); if (/^https:/.test(url)) window.open(url, '_blank', 'noopener'); else location.href = url; }
+    else if (ev.target.closest('[data-pw-x]') || ev.target === d) tutup();
+  });
+  d.addEventListener('cancel', (ev) => { ev.preventDefault(); tutup(); });
+  d.showModal(); (d.querySelector('[data-akhir]') || d.querySelector('[data-pw]')).focus();
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('a[href^="https://wa.me/"]'); if (!a || a.closest('dialog.pilih-wa')) return;
+  let u; try { u = new URL(a.href); } catch (_) { return; }
+  let phone = u.pathname.replace(/\D/g, ''); if (phone.startsWith('0')) phone = '62' + phone.slice(1);
+  if (!/^\d{8,15}$/.test(phone)) return;
+  e.preventDefault(); pilihWa(phone, u.searchParams.get('text') || '');
+}, true);
