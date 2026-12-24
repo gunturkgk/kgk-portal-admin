@@ -107,6 +107,8 @@ async function notifikasi(n: Record<string, string>) {
   // Jangan percaya isi notifikasi begitu saja: tanya langsung ke Midtrans.
   const r = await fetch(`${apiUrl(k)}/v2/${encodeURIComponent(n.order_id)}/status`, { headers: { Authorization: basic(k), Accept: 'application/json' } });
   const s = await r.json().catch(() => ({}));
+  // Pesanan contoh dari tombol "Test notification URL" tidak ada di Midtrans: jawab OK tanpa memproses apa pun.
+  if (r.status === 404 || String(s.status_code || '') === '404') { console.log('pesanan tidak dikenal (tes?)', n.order_id); return json({ ok: true, diproses: false }); }
   if (!r.ok || s.order_id !== n.order_id) { console.error('cek status gagal', r.status, JSON.stringify(s)); return json({ ok: false }, 502); }
   let status = String(s.transaction_status || '');
   if (status === 'capture' && s.fraud_status && s.fraud_status !== 'accept') status = 'pending';
