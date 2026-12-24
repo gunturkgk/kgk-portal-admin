@@ -771,3 +771,8 @@ dialog.tanya .baris-tombol{padding:12px 20px 18px;justify-content:flex-end}
 .sasaran-klinik{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;max-height:240px;overflow:auto}
 .sasaran-klinik label{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:10px;background:#f6f8fb;cursor:pointer}
 @media (max-width:560px){.sasaran-pilih{grid-template-columns:1fr}}
+
+/* V1.7.27 patroli versi */
+.chip-sehat{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.chip-sehat .chip{font-size:11px;padding:2px 8px}.aksi-versi{margin:0;justify-content:center;flex-wrap:nowrap;gap:6px}
+.aksi-hp{display:none}
+@media (max-width:720px){.aksi-lebar{display:none}.aksi-hp{display:block;margin-top:6px}.aksi-hp .aksi-versi{flex-direction:column;align-items:stretch}}
