@@ -4,7 +4,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1.4.4';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
-const VERSI_PORTAL = 'V1.7.43';
+const VERSI_PORTAL = 'V1.7.44';
 // supabase-js 2.49.4 disalin ke vendor/ (UMD, window.supabase) supaya tidak bergantung CDN.
 const createClient = DEMO ? null : window.supabase && window.supabase.createClient;
 if (!DEMO && !createClient) document.getElementById('isi').innerHTML = '<div class="kosong">Pustaka Supabase gagal dimuat. Muat ulang halaman.</div>';
@@ -166,6 +166,8 @@ function dataDemo() {
     { id: 'p3', nomor: 'PSN-261215-P4QZ', dibuat_pada: h(55), nama_klinik: 'drg. Fajar', nama_pemilik: 'drg. Fajar', kota: 'Singkawang', whatsapp: '6281200000789', email: 'fajar@contoh.id', paket: 'LITE', periode: null, harga_rp: 1250000, status: 'LUNAS', lunas_pada: h(54), klinik_id: 'k5' },
     { id: 'p4', nomor: 'PSN-261214-ZZ9K', dibuat_pada: h(100), nama_klinik: 'Tes Tes', nama_pemilik: 'Contoh Iseng', kota: 'Pontianak', whatsapp: '6281200000999', email: 'iseng@contoh.id', paket: 'LITE', periode: null, harga_rp: 0, status: 'BATAL', catatan: 'Otomatis: tidak dibayar 3 hari' },
     { id: 'p5', nomor: 'CBA-261224-K7WM', dibuat_pada: h(2), nama_klinik: 'Klinik Gigi Nusantara', nama_pemilik: 'drg. Hendra', kota: 'Pontianak', whatsapp: '6281200000777', email: 'hendra@contoh.id', paket: 'PREMIUM', periode: 'COBA', harga_rp: 0, status: 'BARU', jenis: 'COBA', catatan: 'Minta masa coba 14 hari' },
+    { id: 'p7', nomor: 'PSN-261112-H4RM', dibuat_pada: h(24 * 43.2), nama_klinik: 'Klinik Gigi Harmoni', nama_pemilik: 'drg. Sari', kota: 'Pontianak', whatsapp: '6281200000111', email: 'sari@contoh.id', paket: 'PREMIUM', periode: 'BULANAN', bulan: 1, harga_rp: 299000, status: 'LUNAS', lunas_pada: h(24 * 43), lunas_oleh: 'guntur@demo', klinik_id: 'k1', jenis: 'BELI', _rincian: { paket_sebelum: 'DEMO', aktif_sebelum: d(-38), aktif_sesudah: d(-13) } },
+    { id: 'p8', nomor: 'TGH-261209-R2SN', dibuat_pada: h(24 * 16), nama_klinik: 'Klinik Gigi Harmoni', nama_pemilik: 'drg. Sari', kota: 'Pontianak', whatsapp: '6281200000111', email: 'sari@contoh.id', paket: 'PREMIUM', periode: 'BULANAN', bulan: 1, harga_rp: 299000, status: 'LUNAS', lunas_pada: h(24 * 15), lunas_oleh: 'guntur@demo', klinik_id: 'k1', jenis: 'PERPANJANG', _rincian: { paket_sebelum: 'PREMIUM', aktif_sebelum: d(-13), aktif_sesudah: d(17) } },
     { id: 'p6', nomor: 'PSN-261224-WL8P', dibuat_pada: h(1), nama_klinik: 'Klinik Gigi Pelangi', nama_pemilik: 'drg. Wulan', kota: 'Sambas', whatsapp: '6281200000654', email: 'wulan@contoh.id', paket: 'PREMIUM', periode: 'TAHUNAN', bulan: 12, harga_rp: 2990000, status: 'BARU', jenis: 'BELI' },
   ];
   const kode = [
@@ -517,6 +519,32 @@ async function halDetail(id) {
   const lisensi = `<div class="isi-kartu"><div class="data-grid">${baris('Produk', esc(namaProduk(k.produk)))}${baris('Paket', esc(jenisLisensi(k.paket)))}${baris('Status', statusChip(k))}${baris('Masa aktif', k.aktif_sampai ? `s.d. ${tgl(k.aktif_sampai)} <small class="redup">(${i.sisa < 0 ? 'lewat ' + -i.sisa + ' hari' : i.sisa + ' hari lagi'})</small>` : 'Permanen')}${baris('Pelanggan sejak', tgl(k.dibuat_pada))}</div>
     ${k.aktif_sampai ? '<div style="margin-top:14px">' + meter(i.sisa < 0 ? 0 : Math.min(100, (i.sisa / 30) * 100), i.habis ? 'var(--merah)' : i.segera ? '#c98a00' : 'var(--hijau)') + '</div>' : ''}
     ${pemilik() ? `<div class="baris-tombol" style="margin-top:12px">${tagihanBtn('btn-utama')}</div>` : ''}</div>`;
+  // V1.7.44: riwayat pembelian, perpanjangan & upgrade per klinik (pesanan + pembayaran + masa aktif sebelum → sesudah dari audit).
+  const idLunas = pesananK.filter((p) => p.status === 'LUNAS').map((p) => p.id);
+  let bayar = [], catatLunas = [];
+  if (DEMO) {
+    bayar = pesananK.filter((p) => p.status === 'LUNAS').map((p) => ({ pesanan_id: p.id, jumlah_rp: p.harga_rp, metode: 'TRANSFER', referensi: 'Mandiri ' + String(p.nomor).slice(-4), dicatat_oleh: 'guntur@demo' }));
+    catatLunas = pesananK.filter((p) => p._rincian).map((p) => ({ objek: p.nomor, rincian: p._rincian }));
+  } else if (idLunas.length) {
+    const [rb, ra] = await Promise.all([
+      sb.from('pembayaran').select('pesanan_id,jumlah_rp,metode,diterima_pada,referensi,dicatat_oleh').in('pesanan_id', idLunas),
+      sb.from('audit').select('waktu,objek,rincian').eq('klinik_id', id).eq('aksi', 'PESANAN_LUNAS').order('waktu', { ascending: false }).limit(60),
+    ]);
+    bayar = rb.data || []; catatLunas = ra.data || [];
+  }
+  const METODE = { TRANSFER: 'Transfer bank', QRIS: 'QRIS', EWALLET: 'E-wallet', TUNAI: 'Tunai', LAINNYA: 'Lainnya' };
+  const urutLunas = pesananK.filter((p) => p.status === 'LUNAS').sort((a, b) => new Date(a.lunas_pada || a.dibuat_pada) - new Date(b.lunas_pada || b.dibuat_pada));
+  const jenisRiwayat = (p) => p.jenis === 'UPGRADE' ? ['Upgrade', 'biru', 'bintang'] : p.jenis === 'PERPANJANG' || (p.paket === 'PREMIUM' && urutLunas.indexOf(p) > 0) ? ['Perpanjangan', 'hijau', 'jam'] : p.status !== 'LUNAS' ? ['Menunggu bayar', 'kuning', 'uang'] : ['Pembelian', 'ungu', 'pesanan'];
+  const riwayatBayar = pesananK.filter((p) => p.jenis !== 'COBA' && p.status !== 'BATAL').length ? `<ol class="riw-bayar">${pesananK.filter((p) => p.jenis !== 'COBA' && p.status !== 'BATAL').map((p) => {
+    const [label, warna, ikon] = p.status === 'LUNAS' ? jenisRiwayat(p) : ['Menunggu bayar', 'kuning', 'uang'];
+    const b = bayar.find((x) => x.pesanan_id === p.id), a = (catatLunas.find((x) => x.objek === p.nomor) || {}).rincian || {};
+    const masa = a.aktif_sesudah !== undefined ? `${a.aktif_sebelum ? 's.d. ' + tgl(a.aktif_sebelum) : a.paket_sebelum === 'LITE' ? 'Lite (permanen)' : '—'} → <b>${a.aktif_sesudah ? 's.d. ' + tgl(a.aktif_sesudah) : 'Permanen'}</b>` : p.status === 'LUNAS' && p.paket === 'PREMIUM' ? `+${p.bulan || (p.periode === 'TAHUNAN' ? 12 : 1)} bulan` : p.status === 'LUNAS' ? 'Permanen' : '';
+    return `<li class="riw-${warna}"><span class="riw-ik">${ik(ikon)}</span><div class="riw-isi">
+      <div class="riw-atas"><span class="chip ${warna}">${esc(label)}</span><b>${p.harga_rp ? rp(p.harga_rp) : 'Gratis'}</b></div>
+      <div class="riw-paket">${esc(namaProduk(p.produk))} · ${esc(jenisLisensi(p.paket, p.periode))}</div>
+      ${masa ? `<div class="riw-masa">${ik('kalender')}<span>Masa aktif ${masa}</span></div>` : ''}
+      <small>${p.status === 'LUNAS' ? 'Lunas ' + tglJam(p.lunas_pada) : 'Dibuat ' + tglJam(p.dibuat_pada)}${b ? ' · ' + esc(METODE[b.metode] || b.metode || '') + (b.referensi ? ' (' + esc(b.referensi) + ')' : '') : ''}${p.lunas_oleh ? ' · dicatat ' + esc(String(p.lunas_oleh).split('@')[0]) : ''} · ${esc(p.nomor)}</small>
+    </div></li>`; }).join('')}</ol>` : '<div class="kosong">Belum ada pembelian atau perpanjangan untuk klinik ini.</div>';
   const tabelPesanan = pesananK.length ? `<div class="gulir"><table class="kl-pesanan"><thead><tr><th class="kiri">Nomor</th><th>Jenis</th><th>Paket</th><th>Harga</th><th>Status</th></tr></thead><tbody>${pesananK.map((p) => `<tr><td class="kiri"><b>${esc(p.nomor)}</b><small>${tglJam(p.dibuat_pada)}</small></td><td>${chipJenis(p) || esc(labelJenis(p, k))}</td><td>${esc(jenisLisensi(p.paket, p.periode))}</td><td>${p.harga_rp ? rp(p.harga_rp) : 'Gratis'}</td><td><span class="chip ${p.status === 'LUNAS' ? 'hijau' : p.status === 'BARU' ? 'kuning' : 'abu'}">${esc(p.status === 'LUNAS' ? 'Lunas' : p.status === 'BARU' ? 'Menunggu' : p.status)}</span></td></tr>`).join('')}</tbody></table></div>` : '<div class="kosong">Belum ada pesanan atau tagihan untuk klinik ini.</div>';
   const kesehatan = `<div class="isi-kartu"><div class="kl-sehat ${i.sehat}"><span class="kl-dot ${i.sehat}"></span><div><b>${!k.instalasi_id ? 'Belum diaktifkan' : i.alasan.length ? 'Perlu dicek' : 'Sehat'}</b><small>${i.alasan.length ? esc(i.alasan.join(' · ')) : k.instalasi_id ? 'Versi, laporan harian, cadangan dan kuota dalam batas aman.' : 'Klinik belum memasukkan kode aktivasi.'}</small></div></div>
     <div class="data-grid">${baris('Versi terpasang', esc(k.versi || '—'))}${baris('Versi untuk klinik ini', versiBaru ? `<span class="chip kuning">${ik('atas')}${esc(versiBaru)} tersedia</span>` : k.versi ? '<span class="chip hijau">Sudah terbaru</span>' : '—')}${baris('Lapor terakhir', `<span class="${i.telat ? 'teks-merah' : ''}">${k.instalasi_id ? relatif(k.lapor_terakhir) : 'Belum aktif'}</span>`)}${baris('Trigger otomatis', k.trigger_total ? `${k.trigger_jalan}/${k.trigger_total} jalan` : '—')}${baris('Cadangan harian', k.cadangan_ok === false ? '<span class="teks-merah">Gagal</span>' : k.cadangan_pada ? 'OK · ' + relatif(k.cadangan_pada) : '—')}</div>
@@ -531,7 +559,7 @@ async function halDetail(id) {
     stripK +
     tabKl +
     panel('ringkas', `<div class="grid-2"><div style="display:flex;flex-direction:column;gap:14px">${kartu('pin', 'Lokasi', lokasi)}${kartu('web', 'Alamat aplikasi', alamat)}</div>${kartu('server', 'Data instalasi & kuota', data)}</div>`) +
-    panel('lisensi', `<div class="grid-2">${kartu('perisai', 'Lisensi', lisensi)}${kartu('uang', 'Pesanan & tagihan', tabelPesanan, `<span class="pil-garis" style="cursor:default">${pesananK.length}</span>`)}</div>`) +
+    panel('lisensi', `<div class="grid-2">${kartu('perisai', 'Lisensi', lisensi)}${kartu('uang', 'Riwayat pembelian & perpanjangan', riwayatBayar, `<span class="pil-garis" style="cursor:default">${pesananK.filter((p) => p.status === 'LUNAS').length}× lunas</span>`)}</div>`) +
     panel('versi', kartu('denyut', 'Versi & kesehatan aplikasi', kesehatan)) +
     panel('bantuan', kartu('perisai', 'Akses Bantuan', aksesBantuan)) +
     panel('riwayat', kartu('jam', 'Riwayat', riwayat));

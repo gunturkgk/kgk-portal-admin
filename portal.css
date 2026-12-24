@@ -1378,3 +1378,17 @@ td.angka,th.angka{text-align:right;font-variant-numeric:tabular-nums}
 .kl-aksi .btn{width:100%;min-width:0;height:40px;min-height:40px;padding:0 10px;justify-content:center;overflow:hidden;text-overflow:ellipsis}
 .kl-aksi .kl-detail{margin-left:0;background:color-mix(in srgb,var(--wp) 8%,#fff);border-color:color-mix(in srgb,var(--wp) 35%,var(--garis));color:var(--brand)}
 .kl-aksi .kl-detail:nth-child(odd){grid-column:1/-1}
+
+/* V1.7.44: riwayat pembelian & perpanjangan */
+.riw-bayar{list-style:none;margin:0;padding:14px 16px 16px;display:flex;flex-direction:column;gap:0}
+.riw-bayar li{position:relative;display:grid;grid-template-columns:36px 1fr;gap:12px;padding-bottom:16px}
+.riw-bayar li:not(:last-child)::before{content:"";position:absolute;left:17px;top:38px;bottom:2px;width:2px;background:var(--garis)}
+.riw-ik{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--biru-l);color:var(--brand)}
+.riw-ik svg{width:18px;height:18px}
+.riw-hijau .riw-ik{background:var(--hijau-l);color:var(--hijau)}.riw-kuning .riw-ik{background:var(--kuning-l);color:var(--kuning)}
+.riw-isi{min-width:0;display:flex;flex-direction:column;gap:4px}
+.riw-atas{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.riw-atas b{font-size:15px;color:var(--brand);font-variant-numeric:tabular-nums}
+.riw-paket{font-weight:700;color:var(--teks);font-size:13.5px}
+.riw-masa{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--teks)}.riw-masa svg{width:15px;height:15px;flex:none;color:var(--redup)}
+.riw-isi small{color:var(--redup);font-size:12px;overflow-wrap:anywhere}
