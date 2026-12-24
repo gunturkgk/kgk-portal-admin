@@ -26,7 +26,7 @@ async function rpc(nama: string, body: Record<string, unknown>, token = SB_SERVI
   return d;
 }
 
-type Konfig = { server_key: string | null; produksi: boolean; aktif: boolean };
+type Konfig = { server_key: string | null; signature_key: string | null; produksi: boolean; aktif: boolean };
 const snapUrl = (k: Konfig) => (k.produksi ? 'https://app.midtrans.com' : 'https://app.sandbox.midtrans.com') + '/snap/v1/transactions';
 const apiUrl = (k: Konfig) => (k.produksi ? 'https://api.midtrans.com' : 'https://api.sandbox.midtrans.com');
 const basic = (k: Konfig) => 'Basic ' + btoa(k.server_key + ':');
@@ -82,6 +82,7 @@ async function tes(token: string) {
   await rpc('admin_status_midtrans', {}, token);
   const k: Konfig = await rpc('midtrans_konfig_', {});
   if (!k.server_key) return json({ ok: false, pesan: 'Server Key belum diisi.' });
+  if (!k.produksi && /^Mid-server-/.test(k.server_key)) return json({ ok: false, pesan: 'Yang tersimpan di kolom Server Key sepertinya Signature Secret Key. Server Key Sandbox ada di tabel Server Keys dan diawali SB-Mid-server-.' });
   if (/Mid-server-/.test(k.server_key) && k.produksi === k.server_key.startsWith('SB-')) {
     return json({ ok: false, pesan: k.produksi ? 'Mode Produksi tapi kunci yang tersimpan kunci Sandbox (diawali SB-).' : 'Mode Uji coba (Sandbox) tapi kunci yang tersimpan kunci Produksi.' });
   }
@@ -90,15 +91,19 @@ async function tes(token: string) {
   const d = await r.json().catch(() => ({}));
   const kode = String(d.status_code || r.status);
   if (kode === '401') return json({ ok: false, pesan: 'Server Key ditolak Midtrans. Salin ulang dari Midtrans › Settings › Access Keys.' });
-  if (kode === '404' || kode === '200') return json({ ok: true, pesan: `Terhubung ke Midtrans (${k.produksi ? 'Produksi' : 'Uji coba / Sandbox'}).` });
+  if (kode === '404' || kode === '200') return json({ ok: true, pesan: `Server Key diterima Midtrans (${k.produksi ? 'Produksi' : 'Uji coba / Sandbox'}).${k.signature_key ? '' : ' Signature Secret Key belum diisi, jadi pemberitahuan lunas belum bisa dicek.'}` });
   return json({ ok: false, pesan: 'Jawaban Midtrans tidak biasa: ' + (d.status_message || kode) });
 }
 
 async function notifikasi(n: Record<string, string>) {
   const k: Konfig = await rpc('midtrans_konfig_', {});
   if (!k.server_key) return json({ ok: false }, 503);
-  const harus = await sha512(`${n.order_id}${n.status_code}${n.gross_amount}${k.server_key}`);
-  if (!sama(harus, String(n.signature_key || ''))) { console.warn('tanda tangan salah', n.order_id); return json({ ok: false }, 403); }
+  // Sejak 28 Okt 2026 Midtrans menandatangani dengan Signature Secret Key; kunci lama (Server Key) tetap dicoba.
+  const tt = String(n.signature_key || '');
+  const calon = [k.signature_key, k.server_key].filter(Boolean) as string[];
+  let cocok = false;
+  for (const c of calon) if (sama(await sha512(`${n.order_id}${n.status_code}${n.gross_amount}${c}`), tt)) cocok = true;
+  if (!cocok) { console.warn('tanda tangan salah', n.order_id); return json({ ok: false }, 403); }
   // Jangan percaya isi notifikasi begitu saja: tanya langsung ke Midtrans.
   const r = await fetch(`${apiUrl(k)}/v2/${encodeURIComponent(n.order_id)}/status`, { headers: { Authorization: basic(k), Accept: 'application/json' } });
   const s = await r.json().catch(() => ({}));

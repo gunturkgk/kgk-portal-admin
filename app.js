@@ -4,7 +4,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1.4.4';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
-const VERSI_PORTAL = 'V1.7.46';
+const VERSI_PORTAL = 'V1.7.47';
 // supabase-js 2.49.4 disalin ke vendor/ (UMD, window.supabase) supaya tidak bergantung CDN.
 const createClient = DEMO ? null : window.supabase && window.supabase.createClient;
 if (!DEMO && !createClient) document.getElementById('isi').innerHTML = '<div class="kosong">Pustaka Supabase gagal dimuat. Muat ulang halaman.</div>';
@@ -1731,7 +1731,8 @@ function kartuMidtrans() {
     <p class="mt-info">Pembeli bayar lewat <b>QRIS, GoPay atau VA bank</b>. Begitu Midtrans mengonfirmasi uang masuk, pesanan lunas sendiri: <b>perpanjangan langsung menambah masa aktif</b>, dan pembelian baru langsung mendapat kode aktivasi lewat email. Transfer manual tetap tersedia.</p>
     <form id="formMt" data-mt>
       <div class="grid-2 rata">
-        <label class="isian"><span class="lbl-ik">${ik('kunci')}Server Key</span><input name="server" type="password" autocomplete="new-password" class="mt-rahasia" spellcheck="false" placeholder="${siap ? 'Tersimpan …' + esc(m.server_key_akhir || '') + ' (kosongkan = tetap)' : 'Tempel Server Key dari Midtrans'}"><small>Midtrans › Settings › Access Keys. Disimpan di server, tidak pernah tampil lagi.</small></label>
+        <label class="isian"><span class="lbl-ik">${ik('kunci')}Server Key</span><input name="server" type="password" autocomplete="new-password" class="mt-rahasia" spellcheck="false" placeholder="${siap ? 'Tersimpan …' + esc(m.server_key_akhir || '') + ' (kosongkan = tetap)' : 'Tempel Server Key dari Midtrans'}"><small>Dari tabel <b>Server Keys</b> (Generate server key). Sandbox diawali SB-Mid-server-. Disimpan di server, tidak pernah tampil lagi.</small></label>
+        <label class="isian"><span class="lbl-ik">${ik('perisai')}Signature Secret Key</span><input name="signature" type="password" autocomplete="new-password" class="mt-rahasia" spellcheck="false" placeholder="${m.ada_signature_key ? 'Tersimpan …' + esc(m.signature_key_akhir || '') + ' (kosongkan = tetap)' : 'Tempel Signature Secret Key'}"><small>Baris paling atas di Access Keys (diawali Mid-server-). Untuk memastikan pemberitahuan lunas benar dari Midtrans.</small></label>
         <label class="isian"><span class="lbl-ik">${ik('kunci')}Client Key</span><input name="client" autocomplete="off" spellcheck="false" placeholder="SB-Mid-client-…" value="${esc(m.client_key || '')}"></label>
         <label class="isian"><span class="lbl-ik">${ik('server')}Mode</span><select name="produksi"><option value="0"${m.produksi ? '' : ' selected'}>Uji coba (Sandbox), uang bohongan</option><option value="1"${m.produksi ? ' selected' : ''}>Produksi, uang sungguhan</option></select></label>
         <label class="isian mt-saklar"><span class="lbl-ik">${ik('web')}Di website</span><span class="mt-cek"><input type="checkbox" name="aktif"${m.aktif ? ' checked' : ''}> Tampilkan tombol <b>Bayar otomatis</b></span></label>
@@ -1751,12 +1752,13 @@ async function gambarMidtrans() {
 document.addEventListener('submit', async (e) => {
   if (e.target.id !== 'formMt') return;
   e.preventDefault();
-  const f = e.target, hasil = f.querySelector('[data-mt-hasil]'), isi = { p_server_key: f.server.value.trim(), p_client_key: f.client.value.trim(), p_produksi: f.produksi.value === '1', p_aktif: f.aktif.checked };
+  const f = e.target, hasil = f.querySelector('[data-mt-hasil]'), isi = { p_server_key: f.server.value.trim(), p_client_key: f.client.value.trim(), p_produksi: f.produksi.value === '1', p_aktif: f.aktif.checked, p_signature_key: f.signature.value.trim() };
   if (isi.p_server_key && /\s/.test(isi.p_server_key)) { hasil.textContent = 'Server Key tidak boleh berisi spasi. Salin ulang dari Midtrans.'; return; }
-  if (isi.p_client_key && /Mid-client-/.test(isi.p_client_key) && isi.p_client_key.startsWith('SB-') === isi.p_produksi) { hasil.textContent = isi.p_produksi ? 'Client Key ini untuk Sandbox (diawali SB-), padahal mode Produksi.' : 'Client Key ini untuk Produksi, padahal mode Uji coba. Ambil yang diawali SB-Mid-client- dari dashboard.sandbox.midtrans.com.'; return; }
-  if (isi.p_server_key && /Mid-server-/.test(isi.p_server_key) && isi.p_server_key.startsWith('SB-') === isi.p_produksi) { hasil.textContent = isi.p_produksi ? 'Server Key ini untuk Sandbox (diawali SB-), padahal mode Produksi.' : 'Server Key ini untuk Produksi, padahal mode Uji coba. Ambil yang diawali SB-Mid-server- dari dashboard.sandbox.midtrans.com.'; return; }
+  if (isi.p_server_key && !isi.p_produksi && /^Mid-server-/.test(isi.p_server_key)) { hasil.textContent = 'Itu sepertinya Signature Secret Key. Server Key Sandbox ada di tabel Server Keys (Generate server key) dan diawali SB-Mid-server-. Signature Secret Key tempel di kolom di bawahnya.'; return; }
+  if (isi.p_signature_key && /^SB-Mid-server-/.test(isi.p_signature_key)) { hasil.textContent = 'Itu Server Key, bukan Signature Secret Key. Signature Secret Key ada di baris paling atas halaman Access Keys.'; return; }
+  if (isi.p_server_key && isi.p_produksi && /^SB-/.test(isi.p_server_key)) { hasil.textContent = 'Server Key ini untuk Sandbox (diawali SB-), padahal mode Produksi.'; return; }
   try {
-    if (DEMO) { MT = { ...MT, ada_server_key: MT.ada_server_key || !!isi.p_server_key, server_key_akhir: isi.p_server_key ? isi.p_server_key.slice(-4) : MT.server_key_akhir, client_key: isi.p_client_key, produksi: isi.p_produksi, aktif: isi.p_aktif && (MT.ada_server_key || !!isi.p_server_key) }; localStorage.setItem('kgk-portal-mt-demo', JSON.stringify(MT)); }
+    if (DEMO) { MT = { ...MT, ada_server_key: MT.ada_server_key || !!isi.p_server_key, server_key_akhir: isi.p_server_key ? isi.p_server_key.slice(-4) : MT.server_key_akhir, client_key: isi.p_client_key, ada_signature_key: MT.ada_signature_key || !!isi.p_signature_key, signature_key_akhir: isi.p_signature_key ? isi.p_signature_key.slice(-4) : MT.signature_key_akhir, produksi: isi.p_produksi, aktif: isi.p_aktif && (MT.ada_server_key || !!isi.p_server_key) }; localStorage.setItem('kgk-portal-mt-demo', JSON.stringify(MT)); }
     else { const r = await sb.rpc('admin_simpan_midtrans', isi); if (r.error) throw new Error(r.error.message); MT = r.data; }
     $('#mtKartu').outerHTML = kartuMidtrans(); toast('Pengaturan Midtrans disimpan.');
   } catch (er) { hasil.textContent = er.message; }
