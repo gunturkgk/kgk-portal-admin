@@ -194,7 +194,7 @@ function dataDemo() {
       pesan: [{ dari: 'KLINIK', nama: 'drg. Budi', isi: 'Boleh ditambah laporan pendapatan per dokter per bulan?', dibuat_pada: h(50) }, { dari: 'ADMIN', nama: 'Tim KGK · Guntur', isi: 'Siap, kami catat untuk versi berikutnya. Terima kasih masukannya!', dibuat_pada: h(46) }] },
     { id: 't3', nomor: 'TKT-261210-EF56', klinik_id: 'k3', klinik: 'drg. Rani Dental Care', judul: 'Lupa sandi akun asisten', kategori: 'AKUN', status: 'SELESAI', dibuat_oleh: 'drg. Rani', dibuat_pada: h(200), diubah_pada: h(190), belum_dibaca: false,
       pesan: [{ dari: 'KLINIK', nama: 'drg. Rani', isi: 'Asisten saya lupa sandi.', dibuat_pada: h(200) }, { dari: 'ADMIN', nama: 'Tim KGK · Guntur', isi: 'Pemilik bisa reset dari Pengguna & SDM › Akun. Sudah bisa ya, Dok?', dibuat_pada: h(195) }] }];
-  klinik[0].db_sel_persen = 24.6; klinik[0].db_sel_terpakai = 2460000; klinik[0].db_sheet = 31; klinik[0].db_file_mb = 18; klinik[0].app_url = 'https://script.google.com/macros/s/CONTOH-DEMO-HARMONI/exec';
+  klinik[0].db_sel_persen = 24.6; klinik[0].db_sel_terpakai = 2460000; klinik[0].db_sheet = 31; klinik[0].db_file_mb = 18; klinik[0].app_url = 'https://script.google.com/macros/s/CONTOH-DEMO-HARMONI/exec'; klinik.forEach((x, i) => { x.script_id = 'SCRIPT-DEMO-' + (i + 1) + '-ABCDEFGHIJKLMNOPQRSTUV'; }); if (klinik[1]) klinik[1].cadangan_ok = false; klinik[0].whatsapp = klinik[0].whatsapp || '081234567890';
   klinik[1].db_sel_persen = 83.2; klinik[1].db_sel_terpakai = 8320000; klinik[1].db_sheet = 44; klinik[1].db_file_mb = 61;
   klinik[2].db_sel_persen = 9.4; klinik[2].db_sel_terpakai = 940000; klinik[2].db_sheet = 27; klinik[2].db_file_mb = 6;
   const demo = [
@@ -254,6 +254,8 @@ function peringatan() {
     const sisa = hariLagi(k.aktif_sampai);
     if (k.paket === 'PREMIUM' && sisa != null && sisa <= 7) w.push({ jenis: 'kuning', ik: 'jam', judul: 'Pengingat Langganan', teks: `${k.nama} · Premium ${sisa >= 0 ? 'habis ' + tgl(k.aktif_sampai) + ' (' + sisa + ' hari lagi)' : 'sudah lewat ' + -sisa + ' hari'}`, ke: '#klinik/' + k.id, tombol: 'Lihat' });
     if (k.db_sel_persen >= 80) w.push({ jenis: 'merah', ik: 'db', judul: 'Database klinik hampir penuh', teks: `${k.nama} memakai ${String(k.db_sel_persen).replace('.', ',')}% dari batas 10 juta sel Google Sheets`, ke: '#klinik/' + k.id, tombol: 'Lihat' });
+    if (k.instalasi_id && k.cadangan_ok === false) w.push({ jenis: 'merah', ik: 'db', judul: 'Cadangan harian gagal', teks: `${k.nama}: cadangan otomatis terakhir gagal${k.cadangan_pada ? ' (' + relatif(k.cadangan_pada) + ')' : ''}. Minta Pemilik membuka aplikasi atau nyalakan Akses Bantuan.`, ke: '#klinik/' + k.id, tombol: 'Lihat' });
+    if (k.instalasi_id && k.lapor_terakhir && Date.now() - new Date(k.lapor_terakhir) > 2 * 864e5 && Date.now() - new Date(k.lapor_terakhir) <= 3 * 864e5) w.push({ jenis: 'kuning', ik: 'denyut', judul: 'Laporan klinik terlambat', teks: `${k.nama} tidak lapor sejak ${relatif(k.lapor_terakhir)}`, ke: '#rilis', tombol: 'Patroli' });
     if (k.instalasi_id && (!k.lapor_terakhir || Date.now() - new Date(k.lapor_terakhir) > 3 * 864e5)) w.push({ jenis: 'biru', ik: 'denyut', judul: 'Pengingat Laporan Klinik', teks: `${k.nama} tidak lapor sejak ${relatif(k.lapor_terakhir)}`, ke: '#klinik/' + k.id, tombol: 'Lihat' });
   }
   return w;
@@ -792,7 +794,7 @@ function isiRilis() {
   const tabs = [
     ['daftar', 'Daftar rilis|Daftar', d.length, kartu('server', 'Daftar rilis', daftar, '', 'tegas')],
     ['pemasang', 'Halaman Pemasangan|Pemasang', p && nP >= 70 ? '!' : '', `<div class="rilis-grid">${kartu('web', 'Halaman Pemasangan', pemasang)}${kartuBatasPemasang() || '<div></div>'}</div>`],
-    ['versi', 'Versi klinik|Klinik', S.klinik.filter((k) => { const r = rilisUntuk(k); return k.instalasi_id && r && k.versi && bandingVersi(r.versi, k.versi) > 0; }).length || '', kartu('klinik', 'Versi tiap klinik', isiVersiKlinik(), '', 'tegas')],
+    ['versi', 'Versi klinik|Klinik', S.klinik.filter((k) => { const r = rilisUntuk(k); return (k.instalasi_id && r && k.versi && bandingVersi(r.versi, k.versi) > 0) || kesehatan(k).some((x) => x[0] === 'merah'); }).length || '', kartu('klinik', 'Versi tiap klinik', isiVersiKlinik(), '', 'tegas')],
     ['unggah', 'Unggah rilis baru|Unggah', '', `<div class="rilis-satu">${kartu('plus', 'Unggah rilis baru', unggah)}</div>`]
   ];
   if (!tabs.some(([k]) => k === RILIS_TAB)) RILIS_TAB = 'daftar';
@@ -817,6 +819,7 @@ function kartuBatasPemasang() {
       <small class="redup">${Number(p.baru_30hari || 0)} akun baru dalam 30 hari${p.terakhir ? ' · terakhir dibuka: ' + relatif(p.terakhir) : ''}. Dihitung sejak Pemasang V1.5. Angka resmi ada di Google Cloud › Google Auth Platform › Audience.</small></div>`;
   return kartu('perisai', 'Batas pengguna Google', isi);
 }
+// V1.7.27: patroli (WA pengingat update, link pembaruan, tanda kesehatan).
 // V1.7.26: sasaran rilis (semua klinik / klinik tertentu) dan mode otomatis 02.00, plus versi tiap klinik.
 const bandingVersi = (a, b) => { const x = String(a || '').replace(/^V/, '').split('.').map(Number), y = String(b || '').replace(/^V/, '').split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
 function formSasaran(r) {
@@ -832,16 +835,43 @@ function rilisUntuk(k) {
   return (RILIS.daftar || []).filter((r) => r.aktif && (r.produk || 'kgk-basic') === (k.produk || 'kgk-basic') && (r.sasaran !== 'PILIH' || (r.klinik || []).includes(k.id)))
     .sort((a, b) => new Date(b.dibuat_pada) - new Date(a.dibuat_pada))[0] || null;
 }
+// V1.7.27: patroli versi & kesehatan aplikasi tiap klinik, tanpa membuka data pasien.
+const nomorWa = (n) => { let x = String(n || '').replace(/\D/g, ''); if (x.startsWith('0')) x = '62' + x.slice(1); return /^62\d{8,13}$/.test(x) ? x : ''; };
+function linkPerbarui(k) { return RILIS && RILIS.url && k.script_id ? RILIS.url + '?perbarui=' + encodeURIComponent(k.script_id) : ''; }
+function pesanUpdate(k, r) {
+  const link = linkPerbarui(k);
+  return `Halo ${k.nama_pemilik || 'Pemilik'} (${k.nama}), ada versi baru KGK Pro Dental ${r.versi} untuk aplikasi klinik Anda (sekarang ${k.versi || 'versi lama'}).\n\n` +
+    (link ? `Cara memperbarui (± 1 menit, data pasien aman):\n1. Buka link ini dengan Gmail klinik: ${link}\n2. Tekan "Perbarui sekarang", tunggu sampai selesai.\n3. Buka aplikasi seperti biasa, lalu tekan Izinkan bila Google meminta.\n\n`
+      : `Cara memperbarui: buka aplikasi › foto profil › Lisensi & Bantuan KGK › Versi aplikasi › Perbarui.\n\n`) +
+    `Sebaiknya dilakukan di luar jam pelayanan. Butuh bantuan? Balas pesan ini.`;
+}
+function kesehatan(k) {
+  const m = [];
+  if (!k.instalasi_id) return m;
+  const hari = k.lapor_terakhir ? (Date.now() - new Date(k.lapor_terakhir)) / 864e5 : 99;
+  if (hari >= 2) m.push(['merah', k.lapor_terakhir ? 'Tidak lapor ' + Math.floor(hari) + ' hari' : 'Belum pernah lapor']);
+  if (k.cadangan_ok === false) m.push(['merah', 'Cadangan gagal']);
+  if (k.trigger_total && k.trigger_jalan < k.trigger_total) m.push(['kuning', 'Jadwal ' + k.trigger_jalan + '/' + k.trigger_total]);
+  if (k.drive_kuota_mb && k.drive_terpakai_mb / k.drive_kuota_mb >= 0.9) m.push(['kuning', 'Drive ' + Math.round(k.drive_terpakai_mb / k.drive_kuota_mb * 100) + '%']);
+  if (k.galat_kode) m.push(['kuning', 'Galat ' + k.galat_kode]);
+  return m;
+}
 function isiVersiKlinik() {
   const baris = S.klinik.map((k) => {
     const r = rilisUntuk(k), v = k.versi || '';
     const st = !k.instalasi_id ? ['abu', 'Belum aktif'] : !r ? ['abu', 'Tidak ada rilis'] : !v ? ['kuning', 'Belum lapor'] : bandingVersi(r.versi, v) > 0 ? ['kuning', 'Perlu update'] : ['hijau', 'Terbaru'];
-    return { k, r, v, st };
+    return { k, r, v, st, sehat: kesehatan(k) };
   });
-  const perlu = baris.filter((b) => b.st[1] === 'Perlu update').length;
+  const perlu = baris.filter((b) => b.st[1] === 'Perlu update').length, sakit = baris.filter((b) => b.sehat.some((x) => x[0] === 'merah')).length;
   if (!baris.length) return '<div class="kosong">Belum ada klinik.</div>';
-  return `<div class="isi-kartu"><small class="redup">${perlu ? perlu + ' klinik belum memakai versi untuknya.' : 'Semua klinik aktif sudah memakai versi untuknya.'} Versi terpasang dari laporan harian aplikasi (07.00) atau setelah pembaruan.</small></div>
-    <div class="gulir"><table><thead><tr><th class="kiri">Klinik</th><th>Terpasang</th><th>Versi untuknya</th><th>Lapor terakhir</th><th>Status</th></tr></thead><tbody>${baris.map(({ k, r, v, st }) => `<tr class="klik" data-ke="#klinik/${esc(k.id)}"><td class="kiri"><b>${esc(k.nama)}</b><small>${esc(k.kota || '—')} · terpasang ${esc(v || '—')}</small></td><td>${esc(v || '—')}</td><td>${r ? esc(r.versi) + (r.otomatis ? ' <small>(otomatis)</small>' : '') : '—'}</td><td>${k.lapor_terakhir ? relatif(k.lapor_terakhir) : '—'}</td><td><span class="chip ${st[0]}">${st[1]}</span></td></tr>`).join('')}</tbody></table></div>`;
+  const aksi = ({ k, r, st }) => {
+    const masuk = S.bantuan.some((x) => x.klinik_id === k.id) ? `<a class="btn btn-garis kecil" href="#bantuan">${ik('perisai')}Masuk</a>` : '';
+    if (st[1] !== 'Perlu update') return masuk ? `<span class="baris-tombol aksi-versi">${masuk}</span>` : '';
+    const wa = nomorWa(k.whatsapp), link = linkPerbarui(k), teks = pesanUpdate(k, r);
+    return `<span class="baris-tombol aksi-versi">${wa ? `<a class="btn btn-utama kecil" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(teks)}">${ik('wa')}Ingatkan</a>` : `<button type="button" class="btn btn-utama kecil" data-salin="${esc(teks)}">${ik('salin')}Salin pesan</button>`}${link ? `<button type="button" class="btn btn-garis kecil" data-salin="${esc(link)}">${ik('salin')}Link</button>` : ''}${masuk}</span>`;
+  };
+  return `<div class="isi-kartu"><small class="redup">${perlu ? perlu + ' klinik belum memakai versi untuknya. Tekan <b>Ingatkan</b> untuk mengirim WA berisi link pembaruan ke Pemilik.' : 'Semua klinik aktif sudah memakai versi untuknya.'}${sakit ? ' ' + sakit + ' klinik perlu dicek (tanda merah).' : ''} Data dari laporan harian aplikasi (07.00), tanpa data pasien. Untuk masuk ke aplikasi, Pemilik harus menyalakan Akses Bantuan.</small></div>
+    <div class="gulir"><table><thead><tr><th class="kiri">Klinik</th><th>Terpasang</th><th>Versi untuknya</th><th>Lapor terakhir</th><th>Status</th><th class="aksi-lebar">Aksi</th></tr></thead><tbody>${baris.map((b) => { const { k, r, v, st, sehat } = b; return `<tr class="klik" data-ke="#klinik/${esc(k.id)}"><td class="kiri"><b>${esc(k.nama)}</b><small>${esc(k.kota || '—')} · terpasang ${esc(v || '—')}</small>${sehat.length ? `<span class="chip-sehat">${sehat.map((x) => `<span class="chip ${x[0]}">${esc(x[1])}</span>`).join('')}</span>` : ''}</td><td>${esc(v || '—')}</td><td>${r ? esc(r.versi) + (r.otomatis ? ' <small>(otomatis)</small>' : '') : '—'}</td><td>${k.lapor_terakhir ? relatif(k.lapor_terakhir) : '—'}</td><td><span class="chip ${st[0]}">${st[1]}</span>${aksi(b) ? `<span class="aksi-hp">${aksi(b)}</span>` : ''}</td><td class="aksi-lebar">${aksi(b)}</td></tr>`; }).join('')}</tbody></table></div>`;
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-rilis-atur]'); if (!b) return;
@@ -1381,7 +1411,7 @@ async function rpc(nama, arg) {
 }
 document.addEventListener('click', async (e) => {
   const tr = e.target.closest('tr[data-ke]');
-  if (tr) { location.hash = tr.dataset.ke; return; }
+  if (tr && !e.target.closest('a,button')) { location.hash = tr.dataset.ke; return; }
   const sp = e.target.closest('[data-saring-pesan]');
   if (sp) { PESAN_SARING = sp.dataset.saringPesan; await router(); pilihTabPesanan('semua'); return; }
   const bp = e.target.closest('[data-batal-pesanan]');
