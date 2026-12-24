@@ -1405,3 +1405,4 @@ td.angka,th.angka{text-align:right;font-variant-numeric:tabular-nums}
 .mt-notif small{grid-column:1/-1}
 .mt-hasil{margin:8px 0 0;font-size:13px;min-height:1em}
 .teks-hijau{color:var(--hijau)}
+.mt-rahasia::-ms-reveal,.mt-rahasia::-ms-clear{display:none}
