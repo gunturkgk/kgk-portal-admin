@@ -279,10 +279,21 @@ const kartu = (ikon, judul, isi, ekstra = '', cls = '') => `<section class="kart
 const meter = (pct, warna) => `<div class="meter"><i style="width:${Math.max(2, Math.min(100, pct))}%;background:${warna}"></i></div>`;
 const warnaPct = (sisaPct) => (sisaPct <= 10 ? 'var(--merah)' : sisaPct <= 25 ? '#c98a00' : 'var(--hijau)');
 
+// V1.7.30: aksi cepat di daftar Klinik Pelanggan (WhatsApp Pemilik + Minta akses / Masuk).
+function aksiKlinik(k) {
+  const wa = nomorWa(k.whatsapp), aktif = (S.bantuan || []).some((x) => x.klinik_id === k.id);
+  const t = [];
+  if (wa) t.push(`<a class="btn btn-garis kecil" target="_blank" rel="noopener" href="https://wa.me/${esc(wa)}">${ik('wa')}WhatsApp</a>`);
+  let r = null; try { r = rilisUntuk(k); } catch { r = null; }
+  if (r && k.versi && bandingVersi(r.versi, k.versi) > 0 && pemilik()) t.push(wa ? `<a class="btn btn-garis kecil" target="_blank" rel="noopener" data-ingatkan="${esc(k.id)}" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent(pesanUpdate(k, r))}">${ik('atas')}Ingatkan update</a>` : `<button type="button" class="btn btn-garis kecil" data-ingatkan="${esc(k.id)}">${ik('atas')}Ingatkan update</button>`);
+  if (aktif) t.push(`<a class="btn btn-garis kecil" href="#bantuan">${ik('perisai')}Masuk</a>`);
+  else if (k.instalasi_id && pemilik()) t.push(`<button type="button" class="btn btn-garis kecil" data-minta-bantuan="${esc(k.id)}">${ik('perisai')}${k.minta_bantuan_pada ? 'Menunggu izin' : 'Minta akses'}</button>`);
+  return t.length ? `<span class="baris-tombol aksi-versi aksi-klinik">${t.join('')}</span>` : '';
+}
 function tabelKlinik(daftar) {
   if (!daftar.length) return '<div class="kosong">Belum ada klinik. Klinik muncul setelah pesanan ditandai lunas.</div>';
-  return `<div class="gulir"><table><thead><tr><th class="kiri">Klinik</th><th>Produk</th><th>Masa aktif</th><th>Versi</th><th>Lapor terakhir</th><th>Status</th></tr></thead><tbody>${daftar.map((k) =>
-    `<tr class="klik" data-ke="#klinik/${esc(k.id)}"><td class="kiri"><b>${esc(k.nama)}</b><small>${esc(k.kota || '—')} · ${esc(k.nama_pemilik)}</small></td><td>${produk(k)}</td><td>${k.aktif_sampai ? 's.d. ' + tgl(k.aktif_sampai) : 'Permanen'}</td><td>${esc(k.versi || '—')}</td><td>${k.instalasi_id ? relatif(k.lapor_terakhir) : 'Belum aktif'}</td><td>${statusChip(k)}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="gulir"><table><thead><tr><th class="kiri">Klinik</th><th>Produk</th><th>Masa aktif</th><th>Versi</th><th>Lapor terakhir</th><th>Status</th><th class="aksi-lebar">Aksi</th></tr></thead><tbody>${daftar.map((k) =>
+    `<tr class="klik" data-ke="#klinik/${esc(k.id)}"><td class="kiri"><b>${esc(k.nama)}</b><small>${esc(k.kota || '—')} · ${esc(k.nama_pemilik)}</small>${aksiKlinik(k) ? `<span class="aksi-hp aksi-klinik-hp">${aksiKlinik(k)}</span>` : ''}</td><td>${produk(k)}</td><td>${k.aktif_sampai ? 's.d. ' + tgl(k.aktif_sampai) : 'Permanen'}</td><td>${esc(k.versi || '—')}</td><td>${k.instalasi_id ? relatif(k.lapor_terakhir) : 'Belum aktif'}</td><td>${statusChip(k)}</td><td class="aksi-lebar">${aksiKlinik(k)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 // V1.7.16: pemakaian Pengirim Email portal (Gmail Pemilik) — kode aktivasi & salinan bukti bayar.
@@ -864,12 +875,41 @@ async function ingatkan(ids, diam) {
   if (DEMO) { ids.forEach((id) => { const k = S.klinik.find((x) => x.id === id), r = k && rilisUntuk(k); if (k && r) Object.assign(k, { pengingat_update_pada: new Date().toISOString(), pengingat_update_versi: r.versi }); }); if (!diam) toast('Mode demo: pengingat tidak dikirim.'); return gambarRilis(); }
   try { const h = await rpc('admin_ingatkan_update', { p_klinik: ids }); ids.forEach((id) => { const k = S.klinik.find((x) => x.id === id), r = k && rilisUntuk(k); if (k && r) Object.assign(k, { pengingat_update_pada: new Date().toISOString(), pengingat_update_versi: r.versi }); }); if (!diam) toast(`${h.jumlah} klinik akan melihat spanduk oranye "Tim KGK meminta segera diperbarui" di aplikasinya.`); setTimeout(gambarRilis, 300); } catch (er) { toast(er.message, true); }
 }
+// V1.7.30: jendela Minta Akses Bantuan bertema (pengganti prompt() bawaan browser).
+const ALASAN_BANTUAN = ['Pemeriksaan rutin Tim KGK: cek pembaruan, cadangan, dan jadwal otomatis.', 'Membantu memperbarui aplikasi ke versi terbaru.', 'Memeriksa laporan atau galat yang terlihat di Portal.'];
+function dialogMintaBantuan(k) {
+  return new Promise((selesai) => {
+    const d = document.createElement('dialog'); d.className = 'tanya minta-dialog';
+    d.innerHTML = `<form method="dialog"><div class="tanya-kepala">${ik('perisai')}<h2>Minta Akses Bantuan · ${esc(k.nama)}</h2><button type="button" class="tutup-x" data-tutup-dialog aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="minta-isi">
+        <p class="minta-info">${ik('orang')}<span>Permintaan muncul di Beranda aplikasi Pemilik <b>${esc(k.nama_pemilik || k.nama)}</b>. Tim KGK baru bisa masuk setelah Pemilik menekan <b>Izinkan</b>. Semua tindakan tercatat dan bisa dicabut Pemilik.</span></p>
+        <label class="minta-label" for="mintaAlasan">Alasan (dibaca Pemilik)</label>
+        <div class="minta-pilih">${ALASAN_BANTUAN.map((t, i) => `<button type="button" class="chip-pilih${i ? '' : ' aktif'}" data-alasan="${esc(t)}">${esc(['Pemeriksaan rutin', 'Bantu pembaruan', 'Cek laporan/galat'][i])}</button>`).join('')}</div>
+        <textarea id="mintaAlasan" rows="3" maxlength="300" required>${esc(ALASAN_BANTUAN[0])}</textarea>
+        <label class="minta-label">Lama akses</label>
+        <div class="minta-pilih" role="radiogroup">${[2, 6, 12, 24, 48, 72].map((j) => `<button type="button" class="chip-pilih${j === 24 ? ' aktif' : ''}" role="radio" aria-checked="${j === 24}" data-jam="${j}">${j} jam</button>`).join('')}</div>
+        <p class="minta-kecil">Maksimal 3 permintaan per klinik per hari. Butuh aplikasi versi 1.6.711.154 ke atas.</p>
+      </div>
+      <div class="baris-tombol"><button class="btn btn-garis" value="batal">Batal</button><button class="btn btn-utama" value="ya">${ik('perisai')}Kirim permintaan</button></div></form>`;
+    document.body.appendChild(d);
+    let jam = 24; const ta = d.querySelector('#mintaAlasan');
+    d.addEventListener('click', (e) => {
+      if (e.target === d || e.target.closest('[data-tutup-dialog]')) return d.close('batal');
+      const al = e.target.closest('[data-alasan]'); if (al) { ta.value = al.dataset.alasan; d.querySelectorAll('[data-alasan]').forEach((x) => x.classList.toggle('aktif', x === al)); ta.focus(); }
+      const jb = e.target.closest('[data-jam]'); if (jb) { jam = Number(jb.dataset.jam); d.querySelectorAll('[data-jam]').forEach((x) => { const on = x === jb; x.classList.toggle('aktif', on); x.setAttribute('aria-checked', String(on)); }); }
+    });
+    ta.addEventListener('input', () => d.querySelectorAll('[data-alasan]').forEach((x) => x.classList.toggle('aktif', x.dataset.alasan === ta.value)));
+    d.addEventListener('close', () => { const ok = d.returnValue === 'ya' && ta.value.trim(); selesai(ok ? { alasan: ta.value.trim(), jam } : null); d.remove(); });
+    d.showModal(); ta.focus();
+  });
+}
 async function mintaBantuan(id) {
   const k = S.klinik.find((x) => x.id === id); if (!k) return;
-  const alasan = prompt(`Alasan meminta Akses Bantuan ke ${k.nama} (dibaca Pemilik di aplikasinya):`, 'Pemeriksaan rutin Tim KGK: cek pembaruan, cadangan, dan jadwal otomatis.'); if (alasan == null) return;
-  const jam = Number(prompt('Lama akses (1–72 jam):', '24')); if (!jam) return;
-  if (DEMO) { k.minta_bantuan_pada = new Date().toISOString(); gambarRilis(); return toast('Mode demo: permintaan tidak dikirim.'); }
-  try { await rpc('admin_minta_bantuan', { p_klinik: id, p_alasan: alasan, p_jam: jam }); k.minta_bantuan_pada = new Date().toISOString(); toast(`Permintaan terkirim. Pemilik ${k.nama} melihatnya di Beranda aplikasi (versi 1.6.711.154 ke atas) dan memilih Izinkan atau Tolak.`); if (location.hash.startsWith('#klinik/')) router(); else gambarRilis(); } catch (er) { toast(er.message, true); }
+  const isi = await dialogMintaBantuan(k); if (!isi) return;
+  const { alasan, jam } = isi;
+  const segar = () => { if (location.hash.startsWith('#klinik')) router(); else gambarRilis(); };
+  if (DEMO) { k.minta_bantuan_pada = new Date().toISOString(); segar(); return toast('Mode demo: permintaan tidak dikirim.'); }
+  try { await rpc('admin_minta_bantuan', { p_klinik: id, p_alasan: alasan, p_jam: jam }); k.minta_bantuan_pada = new Date().toISOString(); toast(`Permintaan terkirim. Pemilik ${k.nama} melihatnya di Beranda aplikasi dan memilih Izinkan atau Tolak.`); segar(); } catch (er) { toast(er.message, true); }
 }
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-ingatkan]'); if (a) { ingatkan([a.dataset.ingatkan], true); return; }
