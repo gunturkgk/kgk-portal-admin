@@ -776,3 +776,18 @@ dialog.tanya .baris-tombol{padding:12px 20px 18px;justify-content:flex-end}
 .chip-sehat{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.chip-sehat .chip{font-size:11px;padding:2px 8px}.aksi-versi{margin:0;justify-content:center;flex-wrap:nowrap;gap:6px}
 .aksi-hp{display:none}
 @media (max-width:720px){.aksi-lebar{display:none}.aksi-hp{display:block;margin-top:6px}.aksi-hp .aksi-versi{flex-direction:column;align-items:stretch}}
+
+/* V1.7.30: jendela Minta Akses Bantuan */
+dialog.minta-dialog{width:min(520px,calc(100vw - 24px))}
+dialog.minta-dialog .tanya-kepala .tutup-x{margin-left:auto}
+.minta-isi{padding:16px 20px 4px;display:grid;gap:8px}
+dialog.tanya .minta-info{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;margin:0 0 4px;border-radius:12px;background:color-mix(in srgb,var(--aksen,#3284e8) 9%,#fff);border:1px solid color-mix(in srgb,var(--aksen,#3284e8) 25%,#fff);color:var(--teks);font-size:13.5px}
+.minta-info svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
+.minta-label{font-weight:700;font-size:13px;margin-top:6px}
+.minta-pilih{display:flex;flex-wrap:wrap;gap:6px}
+.chip-pilih{font:inherit;font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:99px;border:1px solid var(--garis,#dce5f0);background:#fff;color:var(--teks);cursor:pointer}
+.chip-pilih.aktif{background:var(--hero,#17345c);border-color:var(--hero,#17345c);color:#fff}
+#mintaAlasan{width:100%;font:inherit;font-size:14px;padding:10px 12px;border-radius:10px;border:1px solid var(--garis,#dce5f0);resize:vertical;min-height:72px}
+dialog.tanya .minta-kecil{padding:2px 0 0;font-size:12px}
+.aksi-klinik{flex-wrap:wrap;justify-content:flex-end;max-width:300px;margin-left:auto}
+@media (max-width:720px){.aksi-klinik-hp .aksi-klinik{flex-direction:row;flex-wrap:wrap;justify-content:flex-start;max-width:none;margin:0}}
