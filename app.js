@@ -4,7 +4,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1.4.4';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
-const VERSI_PORTAL = 'V1.7.44';
+const VERSI_PORTAL = 'V1.7.45';
 // supabase-js 2.49.4 disalin ke vendor/ (UMD, window.supabase) supaya tidak bergantung CDN.
 const createClient = DEMO ? null : window.supabase && window.supabase.createClient;
 if (!DEMO && !createClient) document.getElementById('isi').innerHTML = '<div class="kosong">Pustaka Supabase gagal dimuat. Muat ulang halaman.</div>';
@@ -910,6 +910,7 @@ async function router() {
     isi.innerHTML = hal === 'klinik' && id ? await halDetail(id) : hal === 'klinik' ? halKlinik() : hal === 'pesanan' || hal === 'kode' ? halPesanan() : hal === 'bantuan' ? halBantuan() : hal === 'tiket' ? halTiket() : hal === 'demo' ? halDemo() : hal === 'tim' ? halTim() : hal === 'pengaturan' ? halPengaturan() : hal === 'toko' ? halToko() : hal === 'produk' ? halProduk() : hal === 'rilis' ? halRilis() : halRingkasan();
   } catch (e) { isi.innerHTML = `<div class="kosong">Gagal menampilkan halaman: ${esc(e.message)}</div>`; }
   gambarNotif(); tutupPanel();
+  if ($('#mtKartu') && !MT) gambarMidtrans();
   window.scrollTo(0, 0);
 }
 
@@ -1683,6 +1684,7 @@ function isiToko() {
     <h4 class="sub-kecil">${ik('web')}Media sosial <small class="redup">Tempel link atau ketik nama akunnya saja.</small></h4>
     <div class="grid-2 rata">${SOSMED.map(([k, n, c]) => `<label class="isian"><span class="lbl-ik"><i class="sm sm-${k}">${n.slice(0, 1)}</i>${n}</span><input data-toko="profil_${k}" data-sosmed="${k}" maxlength="120" placeholder="${c}" value="${esc(t['profil_' + k] || '')}"></label>`).join('')}</div>`);
   const bayar = panel('bayar', 'Pembayaran & WhatsApp', 'Muncul ke pembeli setelah mengirim pesanan. Cukup satu cara bayar, makin banyak makin mudah.', `
+    ${kartuMidtrans()}
     <div class="metode-kartu"><div class="mk-kepala">${ik('wa')}<b>WhatsApp penjualan</b>${nomorWa(t.whatsapp) ? '<span class="chip hijau">Aktif</span>' : '<span class="chip kuning">Wajib</span>'}</div>
       <label class="isian"><span class="lbl-ik">${ik('wa')}Nomor WhatsApp</span><input data-toko="whatsapp" maxlength="20" inputmode="tel" placeholder="08xx atau 628xx" value="${esc(t.whatsapp || '')}"></label></div>
     <div class="metode-kartu"><div class="mk-kepala">${ik('bank')}<b>Transfer bank</b>${t.bank && t.rekening && t.atas_nama ? '<span class="chip hijau">Lengkap</span>' : ''}</div>
@@ -1714,9 +1716,69 @@ function isiToko() {
       <span class="baris-tombol" style="margin:0"><button type="button" class="btn btn-garis tsb-batal" data-toko-batal>${ik('silang')}Batalkan</button><a class="btn btn-garis" href="${esc(URL_TOKO)}${DEMO ? '?demo' : ''}" target="_blank" rel="noopener">${ik('web')}<span class="tsb-panjang">Lihat website</span></a><button type="button" class="btn btn-utama" data-toko-simpan>${ik('centang')}Simpan</button></span></div>
   </div>`;
 }
+// ---------------------------------------------------------------- V1.7.45: bayar otomatis (Midtrans)
+let MT = null;
+const URL_NOTIF_MT = `${SUPABASE_URL}/functions/v1/midtrans`;
+async function muatMidtrans() {
+  if (DEMO) { MT = MT || JSON.parse(localStorage.getItem('kgk-portal-mt-demo') || 'null') || { ada_server_key: false, produksi: false, aktif: false, transaksi_30_hari: 0, lunas_30_hari: 0 }; return MT; }
+  const r = await sb.rpc('admin_status_midtrans'); if (r.error) throw new Error(r.error.message); return (MT = r.data);
+}
+function kartuMidtrans() {
+  if (!MT) return `<div class="metode-kartu mt-kartu" id="mtKartu"><div class="mk-kepala">${ik('kartu')}<b>Bayar otomatis (Midtrans)</b></div><small class="redup">Memuat…</small></div>`;
+  const m = MT, siap = m.ada_server_key;
+  const status = m.aktif && siap ? '<span class="chip hijau">Aktif</span>' : siap ? '<span class="chip abu">Mati</span>' : '<span class="chip kuning">Belum diatur</span>';
+  return `<div class="metode-kartu mt-kartu" id="mtKartu"><div class="mk-kepala">${ik('kartu')}<b>Bayar otomatis (Midtrans)</b>${status}${siap ? `<span class="chip ${m.produksi ? 'biru' : 'kuning'}">${m.produksi ? 'Produksi' : 'Uji coba'}</span>` : ''}</div>
+    <p class="mt-info">Pembeli bayar lewat <b>QRIS, GoPay atau VA bank</b>. Begitu Midtrans mengonfirmasi uang masuk, pesanan lunas sendiri: <b>perpanjangan langsung menambah masa aktif</b>, dan pembelian baru langsung mendapat kode aktivasi lewat email. Transfer manual tetap tersedia.</p>
+    <form id="formMt" data-mt>
+      <div class="grid-2 rata">
+        <label class="isian"><span class="lbl-ik">${ik('kunci')}Server Key</span><input name="server" type="password" autocomplete="off" spellcheck="false" placeholder="${siap ? 'Tersimpan …' + esc(m.server_key_akhir || '') + ' (kosongkan = tetap)' : 'SB-Mid-server-… atau Mid-server-…'}"><small>Midtrans › Settings › Access Keys. Disimpan di server, tidak pernah tampil lagi.</small></label>
+        <label class="isian"><span class="lbl-ik">${ik('kunci')}Client Key</span><input name="client" autocomplete="off" spellcheck="false" placeholder="SB-Mid-client-…" value="${esc(m.client_key || '')}"></label>
+        <label class="isian"><span class="lbl-ik">${ik('server')}Mode</span><select name="produksi"><option value="0"${m.produksi ? '' : ' selected'}>Uji coba (Sandbox), uang bohongan</option><option value="1"${m.produksi ? ' selected' : ''}>Produksi, uang sungguhan</option></select></label>
+        <label class="isian mt-saklar"><span class="lbl-ik">${ik('web')}Di website</span><span class="mt-cek"><input type="checkbox" name="aktif"${m.aktif ? ' checked' : ''}> Tampilkan tombol <b>Bayar otomatis</b></span></label>
+      </div>
+      <div class="mt-notif"><span class="lbl-ik">${ik('denyut')}Notification URL</span><code>${esc(URL_NOTIF_MT)}</code><button type="button" class="btn btn-garis kecil" data-salin="${esc(URL_NOTIF_MT)}">${ik('salin')}Salin</button>
+        <small class="redup">Tempel di Midtrans › Settings › Payment › Notification URL. Sistem juga mengirim alamat ini di tiap transaksi.</small></div>
+      ${siap ? `<small class="redup">30 hari terakhir: ${Number(m.transaksi_30_hari || 0)} transaksi dibuat, ${Number(m.lunas_30_hari || 0)} lunas otomatis.</small>` : ''}
+      <div class="baris-tombol"><button type="submit" class="btn btn-utama">${ik('centang')}Simpan Midtrans</button><button type="button" class="btn btn-garis" data-mt-tes${siap ? '' : ' disabled'}>${ik('denyut')}Tes koneksi</button></div>
+      <p class="mt-hasil" data-mt-hasil aria-live="polite"></p>
+    </form></div>`;
+}
+async function gambarMidtrans() {
+  const el = $('#mtKartu'); if (!el) return;
+  try { await muatMidtrans(); } catch (er) { el.innerHTML = `<div class="mk-kepala">${ik('kartu')}<b>Bayar otomatis (Midtrans)</b></div><small class="teks-merah">${esc(er.message)}</small>`; return; }
+  const baru = $('#mtKartu'); if (baru) baru.outerHTML = kartuMidtrans();
+}
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'formMt') return;
+  e.preventDefault();
+  const f = e.target, hasil = f.querySelector('[data-mt-hasil]'), isi = { p_server_key: f.server.value.trim(), p_client_key: f.client.value.trim(), p_produksi: f.produksi.value === '1', p_aktif: f.aktif.checked };
+  if (isi.p_server_key && !/^(SB-)?Mid-server-/.test(isi.p_server_key)) { hasil.textContent = 'Server Key biasanya diawali SB-Mid-server- (uji coba) atau Mid-server- (produksi).'; return; }
+  if (isi.p_server_key && isi.p_server_key.startsWith('SB-') === isi.p_produksi) { hasil.textContent = isi.p_produksi ? 'Mode Produksi butuh Server Key produksi (tanpa SB-).' : 'Mode Uji coba butuh Server Key sandbox (diawali SB-).'; return; }
+  try {
+    if (DEMO) { MT = { ...MT, ada_server_key: MT.ada_server_key || !!isi.p_server_key, server_key_akhir: isi.p_server_key ? isi.p_server_key.slice(-4) : MT.server_key_akhir, client_key: isi.p_client_key, produksi: isi.p_produksi, aktif: isi.p_aktif && (MT.ada_server_key || !!isi.p_server_key) }; localStorage.setItem('kgk-portal-mt-demo', JSON.stringify(MT)); }
+    else { const r = await sb.rpc('admin_simpan_midtrans', isi); if (r.error) throw new Error(r.error.message); MT = r.data; }
+    $('#mtKartu').outerHTML = kartuMidtrans(); toast('Pengaturan Midtrans disimpan.');
+  } catch (er) { hasil.textContent = er.message; }
+});
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-mt-tes]'); if (!b) return;
+  const hasil = $('#formMt [data-mt-hasil]'); b.disabled = true; hasil.textContent = 'Menghubungi Midtrans…'; hasil.className = 'mt-hasil';
+  try {
+    let d;
+    if (DEMO) d = { ok: true, pesan: 'Mode demo: tes koneksi tidak benar-benar menghubungi Midtrans.' };
+    else {
+      const { data } = await sb.auth.getSession();
+      const r = await fetch(URL_NOTIF_MT, { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (data.session && data.session.access_token), 'Content-Type': 'application/json' }, body: JSON.stringify({ aksi: 'tes' }) });
+      d = await r.json().catch(() => ({ ok: false, pesan: 'Fungsi server Midtrans belum terpasang.' }));
+    }
+    hasil.textContent = (d.ok ? '✓ ' : '') + (d.pesan || (d.ok ? 'Terhubung.' : 'Gagal.')); hasil.className = 'mt-hasil ' + (d.ok ? 'teks-hijau' : 'teks-merah');
+  } catch (er) { hasil.textContent = 'Gagal: ' + er.message; hasil.className = 'mt-hasil teks-merah'; }
+  b.disabled = false;
+});
+
 function tokoGambar(ubah) { if (ubah === true && $('#formToko .toko-v2')) { const d = ambilToko(); S.toko = { ...S.toko, toko: { ...S.toko.toko, ...d.toko }, paket: S.toko.paket.map((x, n) => ({ ...x, ...d.paket[n] })) }; } if (ubah != null) TOKO_UBAH = ubah; if (!TOKO_UBAH && S.toko) TOKO_ASLI = salinToko(S.toko); $('#formToko').innerHTML = isiToko(); const v = $('#formVoucher'); if (v) v.hidden = TAB_TOKO !== 'voucher'; }
 let tokoTunda = 0;
-document.addEventListener('input', (e) => { if (!e.target.closest('#formToko') || e.target.type === 'file') return; TOKO_UBAH = true; clearTimeout(tokoTunda); tokoTunda = setTimeout(segarkanTokoLangsung, 150); });
+document.addEventListener('input', (e) => { if (!e.target.closest('#formToko') || e.target.type === 'file' || e.target.closest('[data-mt]')) return; TOKO_UBAH = true; clearTimeout(tokoTunda); tokoTunda = setTimeout(segarkanTokoLangsung, 150); });
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-toko-tab]'); if (!b || !b.closest('#formToko')) return;
   TAB_TOKO = b.dataset.tokoTab;
