@@ -1891,7 +1891,7 @@ function panelSitus(panel) {
       <div class="baris-tombol" style="margin:0"><label class="btn btn-garis">${ik('gambar')}${seo.gambar ? 'Ganti gambar link' : 'Unggah gambar link'}<input type="file" accept="image/png,image/jpeg,image/webp" data-s-unggah="seo" hidden></label>${seo.gambar ? `<button type="button" class="btn btn-bahaya" data-s-hapus-seo>${ik('silang')}Hapus</button>` : ''}</div><small class="redup">Otomatis dipotong 1200×630 px.</small></div>
       <div><div class="tp-label">${ik('wa')}Saat dibagikan di WhatsApp</div><div class="og-wa"><div class="og-gbr">${seo.gambar ? `<img src="${esc(seo.gambar)}" alt="">` : ik('gambar')}</div><div class="og-teks"><b>${esc(jd)}</b><small>${esc(ds)}</small><i>${dom}</i></div></div>
       <div class="tp-label" style="margin-top:12px">${ik('web')}Di Google</div><div class="og-google"><small>${dom}</small><b>${esc(jd)}</b><p>${esc(ds)}</p></div></div></div>
-    <div class="info-s">${ik('peringatan')}<span>Google membaca judul dan deskripsi ini setelah halaman dibuka. Pratinjau link WhatsApp memakai gambar di atas. Judul dan deskripsi di WhatsApp kadang baru berubah beberapa hari kemudian karena WhatsApp menyimpan pratinjau lama.</span></div>
+    <div class="info-s">${ik('peringatan')}<span>Gambar di atas langsung dipakai saat link dibagikan di WhatsApp, Facebook dan Telegram. Google memakai judul dan deskripsi ini. Di WhatsApp, judulnya tetap nama website. WhatsApp menyimpan pratinjau lama, jadi perubahan bisa baru terlihat beberapa hari kemudian atau saat link dibagikan di chat baru.</span></div>
     <h4 class="sub-kecil">${ik('grafik')}Pemantau pengunjung <small class="redup">Opsional. Kosong = tidak dipasang.</small></h4>
     <div class="grid-2 rata"><label class="isian"><span class="lbl-ik">${ik('grafik')}Google Analytics (ID pengukuran)</span><input data-s="analitik.ga" maxlength="20" placeholder="G-XXXXXXXXXX" value="${esc(an.ga)}" style="text-transform:uppercase"><small>analytics.google.com › Admin › Aliran data.</small></label>
       <label class="isian"><span class="lbl-ik">${ik('grafik')}Meta Pixel (ID)</span><input data-s="analitik.pixel" maxlength="20" inputmode="numeric" placeholder="mis. 123456789012345" value="${esc(an.pixel)}"><small>business.facebook.com › Pengelola Peristiwa.</small></label></div>
@@ -1929,12 +1929,13 @@ function kecilkanGambarSitus(file, { lebar = 1400, tinggi = 1400, potong = null,
     img.src = u;
   });
 }
-async function unggahSitus(blob, folder) {
+async function unggahSitus(blob, folder, tetap) {
   if (DEMO) return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
-  const path = `${folder}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-  const r = await sb.storage.from('situs').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+  // Gambar link (SEO) selalu di seo/og.jpg: alamat itu tertulis tetap di HTML website supaya WhatsApp bisa membacanya.
+  const path = tetap || `${folder}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const r = await sb.storage.from('situs').upload(path, blob, { contentType: 'image/jpeg', cacheControl: tetap ? '300' : '31536000', upsert: !!tetap });
   if (r.error) throw new Error(r.error.message);
-  return sb.storage.from('situs').getPublicUrl(path).data.publicUrl;
+  return sb.storage.from('situs').getPublicUrl(path).data.publicUrl + (tetap ? '?v=' + Date.now() : '');
 }
 document.addEventListener('change', async (e) => {
   const t = e.target; if (!t.dataset || t.dataset.sUnggah == null || !t.files.length || !SITUS) return;
@@ -1944,7 +1945,7 @@ document.addEventListener('change', async (e) => {
     if (jenis === 'galeri') {
       for (const f of [...t.files].slice(0, 12 - SITUS.galeri.length)) SITUS.galeri.push({ url: await unggahSitus(await kecilkanGambarSitus(f, { lebar: 1600, tinggi: 1200 }), 'galeri'), teks: '' });
     } else if (jenis === 'testimoni') SITUS.testimoni[Number(i)].foto = await unggahSitus(await kecilkanGambarSitus(t.files[0], { potong: [300, 300] }), 'testimoni');
-    else if (jenis === 'seo') SITUS.seo.gambar = await unggahSitus(await kecilkanGambarSitus(t.files[0], { potong: [1200, 630] }), 'seo');
+    else if (jenis === 'seo') SITUS.seo.gambar = await unggahSitus(await kecilkanGambarSitus(t.files[0], { potong: [1200, 630] }), 'seo', 'seo/og.jpg');
     tokoGambar(true); toast('Gambar siap. Tekan Simpan supaya tampil di website.');
   } catch (er) { toast('Gagal unggah: ' + er.message, true); }
 });
@@ -1963,7 +1964,7 @@ document.addEventListener('click', (e) => {
   else if ((x = b('s-hapus'))) { const [j, i] = x.dataset.sHapus.split(':'); SITUS[j].splice(Number(i), 1); tokoGambar(true); }
   else if ((x = b('s-bintang'))) { const [i, n] = x.dataset.sBintang.split(':').map(Number); SITUS.testimoni[i].bintang = n; tokoGambar(true); }
   else if ((x = b('s-warna'))) { SITUS.banner.warna = x.dataset.sWarna; tokoGambar(true); }
-  else if (b('s-hapus-seo')) { SITUS.seo.gambar = null; tokoGambar(true); }
+  else if (b('s-hapus-seo')) { SITUS.seo.gambar = null; if (!DEMO) sb.storage.from('situs').remove(['seo/og.jpg']).catch(() => {}); tokoGambar(true); }
 });
 async function simpanSitus() {
   if (!SITUS) return;
