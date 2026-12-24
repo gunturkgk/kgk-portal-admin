@@ -4,7 +4,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1.4.4';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
-const VERSI_PORTAL = 'V1.7.42';
+const VERSI_PORTAL = 'V1.7.43';
 // supabase-js 2.49.4 disalin ke vendor/ (UMD, window.supabase) supaya tidak bergantung CDN.
 const createClient = DEMO ? null : window.supabase && window.supabase.createClient;
 if (!DEMO && !createClient) document.getElementById('isi').innerHTML = '<div class="kosong">Pustaka Supabase gagal dimuat. Muat ulang halaman.</div>';
@@ -418,8 +418,8 @@ function kartuKlinik(k) {
   const i = infoKlinik(k), pr = daftarProduk().find((p) => p.kode === (k.produk || 'kgk-basic')) || {};
   const masa = !k.aktif_sampai ? `<div class="kl-masa"><span>Masa aktif</span><b>Permanen</b></div>`
     : `<div class="kl-masa"><span>Masa aktif</span><b class="${i.habis ? 'teks-merah' : i.segera ? 'teks-kuning' : ''}">${i.sisa < 0 ? 'Lewat ' + -i.sisa + ' hari' : i.sisa === 0 ? 'Habis hari ini' : i.sisa + ' hari lagi'}</b><small>s.d. ${tgl(k.aktif_sampai)}</small>${meter(i.sisa < 0 ? 0 : Math.min(100, (i.sisa / 30) * 100), i.habis ? 'var(--merah)' : i.segera ? '#c98a00' : 'var(--hijau)')}</div>`;
-  const tagihan = pemilik() && k.instalasi_id && k.paket !== 'PENGEMBANG' ? `<button type="button" class="btn btn-garis kecil" data-tagihan="${esc(k.id)}">${ik('uang')}${k.paket === 'PREMIUM' ? 'Perpanjang' : k.paket === 'LITE' ? 'Tawarkan Premium' : 'Buat tagihan'}</button>` : '';
-  const aksi = aksiKlinik(k).replace(/^<span class="baris-tombol aksi-versi aksi-klinik">|<\/span>$/g, '');
+  const tagihan = pemilik() && k.instalasi_id && k.paket !== 'PENGEMBANG' ? `<button type="button" class="btn btn-garis kecil" data-tagihan="${esc(k.id)}">${ik('uang')}${k.paket === 'PREMIUM' ? 'Perpanjang' : k.paket === 'LITE' ? 'Upgrade' : 'Buat tagihan'}</button>` : '';
+  const aksi = aksiKlinik(k).replace(/^<span class="baris-tombol aksi-versi aksi-klinik">|<\/span>$/g, '').replace('Ingatkan update</', 'Ingatkan</').replace('Menunggu izin</', 'Menunggu</');
   return `<article class="kl-kartu" data-ke="#klinik/${esc(k.id)}" style="--wp:${esc(pr.warna || '#0f766e')}" tabindex="0" aria-label="${esc(k.nama)}">
     <div class="kl-atas"><span class="kl-ikon">${ikProduk(pr.ikon || 'gigi')}</span><div class="kl-nama"><b>${esc(k.nama)}</b><small>${esc(k.nama_pemilik || '—')} · ${esc(k.kota || '—')}</small></div><span class="kl-dot ${i.sehat}" title="${esc(i.alasan.length ? 'Perlu dicek: ' + i.alasan.join(', ') : k.instalasi_id ? 'Sehat' : 'Belum diaktifkan')}"></span></div>
     <div class="kl-chip">${produk(k)}${statusChip(k)}</div>
