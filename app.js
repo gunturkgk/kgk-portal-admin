@@ -4,7 +4,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1.4.4';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
-const VERSI_PORTAL = 'V1.7.36';
+const VERSI_PORTAL = 'V1.7.37';
 // supabase-js 2.49.4 disalin ke vendor/ (UMD, window.supabase) supaya tidak bergantung CDN.
 const createClient = DEMO ? null : window.supabase && window.supabase.createClient;
 if (!DEMO && !createClient) document.getElementById('isi').innerHTML = '<div class="kosong">Pustaka Supabase gagal dimuat. Muat ulang halaman.</div>';
@@ -182,7 +182,7 @@ function dataDemo() {
   toko.paket.forEach((x) => (x.produk = 'kgk-basic'));
   toko.paket.push({ kode: 'CONTOH_BIDAN_BULANAN', produk: 'contoh-bidan', nama: 'Contoh Bidan bulanan', harga_rp: 150000, bulan: 1, aktif: true, keterangan: 'Contoh paket untuk produk yang belum dijual.' });
   toko.produk = [
-    { kode: 'kgk-basic', nama: 'KGK Pro Dental', untuk: 'Dokter gigi & klinik gigi', tagline: 'Rekam medis, antrean, kasir dan laporan klinik gigi di Google Drive milik klinik sendiri.', deskripsi: '', fitur: ['Rekam medis & odontogram', 'Antrean & booking', 'Kasir & laporan', 'Data di Google Drive klinik'], ikon: 'gigi', warna: '#0f766e', halaman: 'beli.html', demo: 'demo/', status: 'TERSEDIA', urutan: 1, jumlah_klinik: 5, jumlah_pesanan: 3, jumlah_minat: 0 },
+    { kode: 'kgk-basic', nama: 'KGK Pro Dental', untuk: 'Dokter gigi & klinik gigi', tagline: 'Rekam medis, antrean, kasir dan laporan klinik gigi di Google Drive milik klinik sendiri.', deskripsi: '', fitur: ['Rekam medis & odontogram', 'Antrean & booking', 'Kasir & laporan', 'Data di Google Drive klinik'], ikon: 'gigi', warna: '#0f766e', halaman: 'beli.html', demo: 'demo/', status: 'TERSEDIA', urutan: 1, jumlah_klinik: 5, jumlah_pesanan: 3, jumlah_minat: 0, ekstra: { galeri: [], banding: [{ fitur: 'Rekam medis & odontogram', nilai: { LITE: 'ya', PREMIUM_BULANAN: 'ya', PREMIUM_TAHUNAN: 'ya' } }, { fitur: 'Kirim WA pengingat', nilai: { LITE: 'tidak', PREMIUM_BULANAN: 'ya', PREMIUM_TAHUNAN: 'ya' } }, { fitur: 'Akun staf', nilai: { LITE: '2 akun', PREMIUM_BULANAN: 'Tanpa batas', PREMIUM_TAHUNAN: 'Tanpa batas' } }] } },
     { kode: 'contoh-bidan', nama: 'Contoh: Aplikasi Bidan', untuk: 'Bidan praktik mandiri', tagline: 'Contoh produk berstatus Segera hadir. Pengunjung bisa mendaftar "Kabari saya".', deskripsi: '', fitur: ['Contoh fitur 1', 'Contoh fitur 2'], ikon: 'bayi', warna: '#be185d', halaman: null, demo: null, status: 'SEGERA', urutan: 2, jumlah_klinik: 0, jumlah_pesanan: 0, jumlah_minat: 2 },
     { kode: 'contoh-dokter', nama: 'Contoh: Aplikasi Dokter Umum', untuk: 'Dokter umum & klinik pratama', tagline: 'Contoh produk tersembunyi, belum tampil di website.', deskripsi: '', fitur: [], ikon: 'stetoskop', warna: '#1d4ed8', halaman: null, demo: null, status: 'SEMBUNYI', urutan: 3, jumlah_klinik: 0, jumlah_pesanan: 0, jumlah_minat: 0 }];
   toko.minat = [
@@ -1055,7 +1055,7 @@ document.addEventListener('click', async (e) => {
   try { const jml = (RILIS.jumlah || {})[id]; RILIS.daftar = await rpc('admin_rilis_aktif', { p_rilis: id, p_aktif: nyala, p_jumlah: jml == null ? null : jml }); gambarRilis(); toast(nyala ? 'Rilis aktif.' : 'Rilis dimatikan.'); } catch (er) { toast(er.message, true); }
 });
 // ---------------------------------------------------------------- produk (banyak aplikasi)
-const IKON_PRODUK = { gigi: 'Gigi', stetoskop: 'Stetoskop', bayi: 'Ibu & bayi', medis: 'Palang medis', otak: 'Psikologi', aplikasi: 'Aplikasi' };
+const IKON_PRODUK = { gigi: 'Gigi', stetoskop: 'Stetoskop', bayi: 'Ibu & bayi', medis: 'Palang medis', otak: 'Psikologi', mata: 'Mata', jantung: 'Jantung', obat: 'Apotek & obat', lab: 'Laboratorium', gizi: 'Gizi', tulang: 'Fisioterapi', aplikasi: 'Aplikasi' };
 const SVG_PRODUK = {
   gigi: '<path d="M7 3c-2.5 0-4 2-4 4.5 0 2 .8 3.4 1.4 5 .6 1.8.8 4 1.4 6.2.4 1.6 1 2.3 1.7 2.3 1.2 0 1.3-2.2 1.8-4 .4-1.4.9-2.2 2.7-2.2s2.3.8 2.7 2.2c.5 1.8.6 4 1.8 4 .7 0 1.3-.7 1.7-2.3.6-2.2.8-4.4 1.4-6.2.6-1.6 1.4-3 1.4-5C21 5 19.5 3 17 3c-2 0-3 1-5 1S9 3 7 3Z"/>',
   stetoskop: '<path d="M5 3v6a5 5 0 0 0 10 0V3"/><path d="M10 14v2a5 5 0 0 0 10 0v-3"/><circle cx="20" cy="11" r="2"/>',
@@ -1063,6 +1063,12 @@ const SVG_PRODUK = {
   medis: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
   otak: '<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a3 3 0 0 0-3-1ZM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/>',
   aplikasi: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  mata: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  jantung: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/><path d="M3.5 12h4l2-3 3 6 2-3h6"/>',
+  obat: '<rect x="1.5" y="8.5" width="21" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="m8.5 8.5 7 7"/>',
+  lab: '<path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21.5h11.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M7 15h10"/>',
+  gizi: '<path d="M12 7c-1-2-3-3-5-2.5C4 5.5 3 9 4 12.5 5 16.5 8 21 10.5 21c.8 0 1-.5 1.5-.5s.7.5 1.5.5c2.5 0 5.5-4.5 6.5-8.5 1-3.5 0-7-3-8C15 4 13 5 12 7Z"/><path d="M12 7c0-2 1-3.5 3-4"/>',
+  tulang: '<path d="M17 10c.7.7 2.1.6 2.8-.1a2 2 0 0 0-1.4-3.4 2 2 0 0 0-3.4-1.4c-.7.7-.8 2.1-.1 2.8l-6.8 6.8c-.7-.7-2.1-.6-2.8.1a2 2 0 0 0 1.4 3.4 2 2 0 0 0 3.4 1.4c.7-.7.8-2.1.1-2.8Z"/>',
 };
 const ikProduk = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG_PRODUK[n] || SVG_PRODUK.aplikasi}</svg>`;
 const STATUS_PRODUK = { TERSEDIA: ['hijau', 'Dijual'], SEGERA: ['kuning', 'Segera hadir'], SEMBUNYI: ['abu', 'Disembunyikan'] };
@@ -1106,6 +1112,7 @@ function kartuProduk(p, i, semua) {
     <div class="pv2-angka"><span>${ik('klinik')}<b>${p.jumlah_klinik || 0}</b> klinik</span><span>${ik('pesanan')}<b>${p.jumlah_pesanan || 0}</b> pesanan</span><span>${ik('orang')}<b>${p.jumlah_minat || 0}</b> minat</span>
       <span class="pv2-siap${n === cek.length ? ' penuh' : ''}" title="${esc(cek.map((c) => (c[1] ? '✓ ' : '✗ ') + c[0]).join('\n'))}">${ik(n === cek.length ? 'centang' : 'peringatan')}Kesiapan ${n}/${cek.length}</span></div>
     ${n < cek.length ? `<div class="pv2-kurang">${cek.filter((c) => !c[1]).map((c) => `<span>${ik('plus')}${c[0]}</span>`).join('')}</div>` : ''}
+    ${grafikProduk(p)}
     <div class="pv2-paket-judul"><b>Paket &amp; harga</b><small>${pk.length} paket · ${aktif.length} dijual</small></div>
     <div class="pk-grid">${pk.map(kartuPaketItem).join('')}<button type="button" class="pk-tambah" data-pk-baru="${esc(p.kode)}">${ik('plus')}<span>Tambah paket</span></button></div>
     <div class="pv2-kaki">
@@ -1136,9 +1143,9 @@ function pratinjauProduk(e) {
 }
 function formProduk(e) {
   const baru = !e.kode, tab = (k) => (TAB_P === k ? '' : ' hidden');
-  const tabs = [['info', 'Info dasar', 'catatan'], ['tampilan', 'Tampilan', 'palet'], ['isi', 'Isi', 'bintang'], ['halaman', 'Halaman & demo', 'web']];
+  const tabs = [['info', 'Info dasar', 'catatan'], ['tampilan', 'Tampilan', 'palet'], ['isi', 'Isi', 'bintang'], ['galeri', 'Galeri', 'gambar'], ['banding', 'Perbandingan', 'grafik'], ['halaman', 'Halaman', 'web']];
   return `<dialog class="tanya dlg-produk" id="dlgProduk"><form id="formProduk" novalidate><div class="tanya-kepala">${ik('kotak')}<h2>${baru ? 'Produk baru' : 'Ubah ' + esc(e.nama)}</h2><button type="button" class="tutup-x" data-p-batal aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div class="dp-badan"><div class="dp-kiri">
+    <div class="dp-badan${TAB_P === 'galeri' || TAB_P === 'banding' ? ' lebar' : ''}"><div class="dp-kiri">
     <div class="tab-p" role="tablist">${tabs.map(([k, l, i]) => `<button type="button" role="tab" aria-selected="${TAB_P === k}" data-tab-p="${k}">${ik(i)}<span>${l}</span></button>`).join('')}</div>
     <div data-panel-p="info"${tab('info')}>
       <label class="isian">Nama produk<input name="nama" required maxlength="60" placeholder="mis. KGK Bidan" value="${esc(e.nama || '')}"></label>
@@ -1156,6 +1163,8 @@ function formProduk(e) {
       <div class="isian"><span>Fitur utama <small class="redup">(maks. 12)</small></span><div class="fitur-chip" data-fitur-daftar>${(e.fitur || []).map((f, i) => `<span>${esc(f)}<button type="button" data-fitur-hapus="${i}" aria-label="Hapus fitur">×</button></span>`).join('')}</div>
         <div class="fitur-tambah"><input data-fitur-baru maxlength="80" placeholder="Ketik fitur lalu tekan Enter"><button type="button" class="btn btn-garis kecil" data-fitur-tambah>${ik('plus')}Tambah</button></div></div>
     </div>
+    <div data-panel-p="galeri"${tab('galeri')}><div data-galeri-p>${panelGaleriP()}</div></div>
+    <div data-panel-p="banding"${tab('banding')}><div data-banding-p>${panelBandingP()}</div></div>
     <div data-panel-p="halaman"${tab('halaman')}>
       <label class="isian">Halaman khusus (opsional)<input name="halaman" maxlength="60" placeholder="mis. beli.html" value="${esc(e.halaman || '')}"><small>Kosong = halaman produk umum (produk.html?p=kode).</small></label>
       <label class="isian">Folder demo (opsional)<input name="demo" maxlength="60" placeholder="mis. demo/" value="${esc(e.demo || '')}"><small>Folder di website, misalnya demo/. Kosongkan bila belum ada demo.</small></label>
@@ -1167,7 +1176,7 @@ function formProduk(e) {
 }
 function ambilFormProduk(f) {
   const v = (n) => ((f.elements[n] && f.elements[n].value) || '').trim();
-  return { kode: v('kode').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''), nama: v('nama'), untuk: v('untuk'), status: v('status') || 'SEMBUNYI', ikon: v('ikon') || 'aplikasi', warna: v('warna') || '#0f766e', halaman: v('halaman'), demo: v('demo'), urutan: EDIT_P.urutan ?? 0, tagline: v('tagline'), deskripsi: v('deskripsi'), fitur: (EDIT_P.fitur || []).slice(0, 12) };
+  return { kode: v('kode').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''), nama: v('nama'), untuk: v('untuk'), status: v('status') || 'SEMBUNYI', ikon: v('ikon') || 'aplikasi', warna: v('warna') || '#0f766e', halaman: v('halaman'), demo: v('demo'), urutan: EDIT_P.urutan ?? 0, tagline: v('tagline'), deskripsi: v('deskripsi'), fitur: (EDIT_P.fitur || []).slice(0, 12), ekstra: ekstraP() };
 }
 function tabelMinat() {
   const semua = S.toko.minat || [];
@@ -1205,8 +1214,54 @@ const gambarProduk = () => {
     if (id === '#dlgPaket') segarkanJenisPaket(d);
   }
 };
+// V1.7.37: galeri, tabel perbandingan paket (produk.ekstra), grafik penjualan per produk.
+function ekstraP() {
+  const e = EDIT_P.ekstra = EDIT_P.ekstra || {}; e.galeri = e.galeri || []; e.banding = e.banding || [];
+  document.querySelectorAll('[data-g-judul]').forEach((el) => { const g = e.galeri[Number(el.dataset.gJudul)]; if (g) g.judul = el.value.trim(); });
+  document.querySelectorAll('[data-bd-fitur]').forEach((el) => { const r = e.banding[Number(el.dataset.bdFitur)]; if (r) r.fitur = el.value.trim(); });
+  document.querySelectorAll('[data-bd-teks]').forEach((el) => { const [i, k] = el.dataset.bdTeks.split('|'), r = e.banding[Number(i)]; if (!r) return; r.nilai = r.nilai || {}; const v = el.value.trim(); if (v) r.nilai[k] = v; else if (r.nilai[k] !== 'ya' && r.nilai[k] !== 'tidak') delete r.nilai[k]; });
+  return { galeri: e.galeri.map((g) => ({ url: g.url, judul: g.judul || '' })), banding: e.banding.filter((r) => (r.fitur || '').trim()).map((r) => ({ fitur: r.fitur.trim(), nilai: r.nilai || {} })) };
+}
+function panelGaleriP() {
+  const L = ((EDIT_P.ekstra || {}).galeri) || [];
+  return `<p class="catatan-kecil" style="margin:0">Screenshot aplikasi tampil di halaman produk website sebagai slide. Maksimal 8 gambar, otomatis dikecilkan.</p>
+    <div class="galeri-p">${L.map((g, i) => `<figure><img src="${esc(g.url)}" alt=""><input data-g-judul="${i}" maxlength="80" placeholder="Keterangan (opsional)" value="${esc(g.judul || '')}"><span class="g-aksi"><button type="button" class="ikon-kecil" data-g-geser="${i}:-1" aria-label="Geser kiri"${i ? '' : ' disabled'}>${ik('kiri')}</button><button type="button" class="ikon-kecil" data-g-geser="${i}:1" aria-label="Geser kanan"${i < L.length - 1 ? '' : ' disabled'}>${ik('kanan')}</button><button type="button" class="ikon-kecil bahaya" data-g-hapus="${i}" aria-label="Hapus gambar">${ik('silang')}</button></span></figure>`).join('')}
+    ${L.length < 8 ? `<label class="g-tambah">${ik('gambar')}<b>Tambah gambar</b><small>JPG/PNG, bisa pilih beberapa</small><input type="file" accept="image/*" multiple data-g-unggah hidden></label>` : ''}</div>`;
+}
+function segarkanGaleriP() { ekstraP(); const el = $('[data-galeri-p]'); if (el) el.innerHTML = panelGaleriP(); }
+function panelBandingP() {
+  const pk = EDIT_P.kode ? paketProduk(EDIT_P.kode).filter((x) => x.aktif) : [], R = ((EDIT_P.ekstra || {}).banding) || [];
+  if (!pk.length) return `<div class="kosong">Tambahkan dan aktifkan paket dulu, lalu kembali ke sini untuk membandingkan isinya.</div>`;
+  const sel = (r, i, x) => { const v = (r.nilai || {})[x.kode] || ''; return `<td><div class="bd-sel"><button type="button" class="${v === 'ya' ? 'on ya' : ''}" data-bd-set="${i}|${esc(x.kode)}|ya" aria-label="Ada" title="Ada">✓</button><button type="button" class="${v === 'tidak' ? 'on tidak' : ''}" data-bd-set="${i}|${esc(x.kode)}|tidak" aria-label="Tidak ada" title="Tidak ada">✕</button><input data-bd-teks="${i}|${esc(x.kode)}" maxlength="40" placeholder="atau teks" value="${v === 'ya' || v === 'tidak' ? '' : esc(v)}"></div></td>`; };
+  return `<p class="catatan-kecil" style="margin:0">Tabel ini tampil di website di bawah daftar harga. Tekan ✓ atau ✕, atau tulis teks singkat seperti "5 akun" atau "Prioritas".</p>
+    <div class="gulir"><table class="tabel-banding"><thead><tr><th class="kiri">Fitur</th>${pk.map((x) => `<th>${esc(x.nama)}</th>`).join('')}<th></th></tr></thead><tbody>
+    ${R.map((r, i) => `<tr><td class="kiri"><input data-bd-fitur="${i}" maxlength="80" placeholder="Nama fitur" value="${esc(r.fitur || '')}"></td>${pk.map((x) => sel(r, i, x)).join('')}<td><button type="button" class="ikon-kecil bahaya" data-bd-hapus="${i}" aria-label="Hapus baris">${ik('silang')}</button></td></tr>`).join('') || `<tr><td colspan="${pk.length + 2}" class="redup" style="text-align:center;padding:18px">Belum ada baris.</td></tr>`}
+    </tbody></table></div>
+    <div class="baris-tombol" style="margin:0;justify-content:flex-start">${R.length < 20 ? `<button type="button" class="btn btn-garis kecil" data-bd-tambah>${ik('plus')}Tambah baris</button>` : ''}${(EDIT_P.fitur || []).length ? `<button type="button" class="btn btn-garis kecil" data-bd-dari-fitur>${ik('salin')}Ambil dari Fitur utama</button>` : ''}</div>`;
+}
+function segarkanBandingP() { ekstraP(); const el = $('[data-banding-p]'); if (el) el.innerHTML = panelBandingP(); }
+document.addEventListener('change', async (e) => {
+  const t = e.target; if (!t.matches || !t.matches('[data-g-unggah]') || !t.files.length || !EDIT_P) return;
+  ekstraP(); const L = EDIT_P.ekstra.galeri, lbl = t.closest('.g-tambah');
+  if (lbl) lbl.classList.add('memuat');
+  try {
+    for (const f of [...t.files].slice(0, 8 - L.length)) { const blob = await kecilkanGambarSitus(f, { lebar: 1600, tinggi: 1200 }); L.push({ url: await unggahSitus(blob, 'produk/' + (EDIT_P.kode || 'baru')), judul: '' }); }
+    toast('Gambar ditambahkan. Tekan Simpan produk supaya tampil di website.');
+  } catch (er) { toast('Gagal unggah: ' + er.message, true); }
+  segarkanGaleriP();
+});
+function grafikProduk(p) {
+  const bln = [], now = new Date();
+  for (let i = 11; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); bln.push({ k: fmt(d, { year: 'numeric', month: '2-digit' }), l: d.toLocaleDateString('id-ID', { month: 'short' }), rp: 0, n: 0 }); }
+  (S.pesanan || []).filter((x) => x.status === 'LUNAS' && x.lunas_pada && (x.produk || 'kgk-basic') === p.kode).forEach((x) => { const k = fmt(x.lunas_pada, { year: 'numeric', month: '2-digit' }); const b = bln.find((y) => y.k === k); if (b) { b.rp += Number(x.harga_rp) || 0; b.n++; } });
+  const total = bln.reduce((a, b) => a + b.rp, 0), nTot = bln.reduce((a, b) => a + b.n, 0), maks = Math.max(1, ...bln.map((b) => b.rp));
+  if (!nTot) return `<div class="pv2-grafik kosong-g"><span>${ik('grafik')}Belum ada penjualan lunas dalam 12 bulan terakhir.</span></div>`;
+  return `<div class="pv2-grafik"><div class="pg-atas"><b>Penjualan 12 bulan</b><span><b>${rpRingkas(total)}</b> · ${nTot} pesanan lunas</span></div>
+    <div class="pg-batang" role="img" aria-label="Pendapatan per bulan ${esc(p.nama)}, total ${rp(total)}">${bln.map((b, i) => `<div class="pg-kol" title="${esc(b.l)}: ${rp(b.rp)} · ${b.n} pesanan"><span class="pg-bar${b.rp ? '' : ' nol'}" style="height:${b.rp ? Math.max(6, Math.round((b.rp / maks) * 100)) : 0}%"></span><small>${i % 3 === 2 || i === 11 ? esc(b.l) : ''}</small></div>`).join('')}</div></div>`;
+}
+document.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('[data-g-judul],[data-bd-fitur],[data-bd-teks]') && EDIT_P) ekstraP(); });
 const KUNCI_PRODUK = ['kode', 'nama', 'untuk', 'status', 'ikon', 'warna', 'halaman', 'demo', 'urutan', 'tagline', 'deskripsi', 'fitur'];
-const isiProdukDari = (p, ubah = {}) => { const o = {}; KUNCI_PRODUK.forEach((k) => { o[k] = p[k] ?? (k === 'fitur' ? [] : k === 'urutan' ? 0 : ''); }); return { ...o, ...ubah }; };
+const isiProdukDari = (p, ubah = {}) => { const o = {}; KUNCI_PRODUK.forEach((k) => { o[k] = p[k] ?? (k === 'fitur' ? [] : k === 'urutan' ? 0 : ''); }); if (p.ekstra) o.ekstra = p.ekstra; return { ...o, ...ubah }; };
 async function simpanProdukRpc(isi) {
   await rpcToko('admin_simpan_produk', { p: isi }, () => { const i = S.toko.produk.findIndex((p) => p.kode === isi.kode); if (i >= 0) S.toko.produk[i] = { ...S.toko.produk[i], ...isi }; else S.toko.produk.push({ ...isi, jumlah_klinik: 0, jumlah_pesanan: 0, jumlah_minat: 0 }); S.toko.produk.sort((a, b) => a.urutan - b.urutan); });
 }
@@ -1277,9 +1332,15 @@ document.addEventListener('click', async (e) => {
   let x;
   try {
     if (b('p-baru')) { TAB_P = 'info'; EDIT_P = { status: 'SEMBUNYI', ikon: 'aplikasi', warna: '#0f766e', urutan: daftarProduk().length + 1, fitur: [] }; gambarProduk(); }
-    else if ((x = b('p-ubah'))) { TAB_P = 'info'; const p = daftarProduk().find((y) => y.kode === x.dataset.pUbah); EDIT_P = { ...p, fitur: [...(p.fitur || [])] }; gambarProduk(); }
+    else if ((x = b('p-ubah'))) { TAB_P = x.dataset.tab || 'info'; const p = daftarProduk().find((y) => y.kode === x.dataset.pUbah); EDIT_P = { ...p, fitur: [...(p.fitur || [])], ekstra: salinToko(p.ekstra || {}) }; gambarProduk(); }
+    else if ((x = b('g-hapus'))) { EDIT_P.ekstra.galeri.splice(Number(x.dataset.gHapus), 1); segarkanGaleriP(); }
+    else if ((x = b('g-geser'))) { const [i, d] = x.dataset.gGeser.split(':').map(Number), L = EDIT_P.ekstra.galeri, j = i + d; if (j >= 0 && j < L.length) { [L[i], L[j]] = [L[j], L[i]]; segarkanGaleriP(); } }
+    else if (b('bd-tambah')) { ekstraP(); EDIT_P.ekstra.banding.push({ fitur: '', nilai: {} }); segarkanBandingP(); const L = document.querySelectorAll('[data-bd-fitur]'); if (L.length) L[L.length - 1].focus(); }
+    else if (b('bd-dari-fitur')) { ekstraP(); const ada = new Set(EDIT_P.ekstra.banding.map((r) => r.fitur)); (EDIT_P.fitur || []).forEach((f) => { if (!ada.has(f) && EDIT_P.ekstra.banding.length < 20) EDIT_P.ekstra.banding.push({ fitur: f, nilai: {} }); }); segarkanBandingP(); }
+    else if ((x = b('bd-hapus'))) { EDIT_P.ekstra.banding.splice(Number(x.dataset.bdHapus), 1); segarkanBandingP(); }
+    else if ((x = b('bd-set'))) { const [i, k, v] = x.dataset.bdSet.split('|'), r = EDIT_P.ekstra.banding[Number(i)]; if (r) { r.nilai = r.nilai || {}; if (r.nilai[k] === v) delete r.nilai[k]; else r.nilai[k] = v; segarkanBandingP(); } }
     else if (b('p-batal')) { EDIT_P = null; gambarProduk(); }
-    else if ((x = b('tab-p'))) { TAB_P = x.dataset.tabP; document.querySelectorAll('[data-tab-p]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tabP === TAB_P))); document.querySelectorAll('[data-panel-p]').forEach((p) => (p.hidden = p.dataset.panelP !== TAB_P)); }
+    else if ((x = b('tab-p'))) { TAB_P = x.dataset.tabP; document.querySelectorAll('[data-tab-p]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tabP === TAB_P))); document.querySelectorAll('[data-panel-p]').forEach((p) => (p.hidden = p.dataset.panelP !== TAB_P)); const bd = $('.dp-badan'); if (bd) bd.classList.toggle('lebar', TAB_P === 'galeri' || TAB_P === 'banding'); }
     else if ((x = b('p-warna'))) { const f = $('#formProduk'); f.elements.warna.value = x.dataset.pWarna; f.querySelectorAll('[data-p-warna]').forEach((y) => y.classList.toggle('aktif', y === x)); segarkanPratinjauProduk(); }
     else if (b('fitur-tambah')) tambahFitur();
     else if ((x = b('fitur-hapus'))) { EDIT_P.fitur.splice(Number(x.dataset.fiturHapus), 1); gambarFitur(); }

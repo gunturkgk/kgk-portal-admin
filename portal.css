@@ -1208,3 +1208,51 @@ dialog.dlg-lebar{width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 24
 @media (max-width:380px){.pk-grid{grid-template-columns:1fr}}
 dialog.tanya .pp-kartu p{padding:0}
 .saring-produk{margin:0}
+
+/* V1.7.37 galeri produk, tabel perbandingan, grafik penjualan */
+.pv2-grafik{margin:12px 16px 0;padding:12px 14px 8px;border-radius:14px;background:#f8fafc;border:1px solid var(--garis)}
+.pv2-grafik.kosong-g{padding:10px 14px;font-size:12.5px;color:var(--redup)}
+.pv2-grafik.kosong-g span{display:flex;align-items:center;gap:6px}.pv2-grafik.kosong-g svg{width:16px;height:16px}
+.pg-atas{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--redup);margin-bottom:6px}
+.pg-atas>b{color:var(--brand);font-size:13px}.pg-atas span b{color:var(--teks)}
+.pv2-grafik svg{width:100%;height:78px;display:block;overflow:visible}
+.pv2-grafik svg path{fill:var(--wp)}
+.pv2-grafik svg g:hover path{fill:color-mix(in srgb,var(--wp) 75%,#000)}
+.pv2-grafik svg .hit{fill:transparent}
+.pv2-grafik svg .nol{fill:#cbd5e1}
+.pv2-grafik svg line{stroke:#cbd5e1;stroke-width:1;vector-effect:non-scaling-stroke}
+.pv2-grafik svg text{font-size:8px;fill:#64748b;text-anchor:middle}
+.galeri-p{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.galeri-p figure{margin:0;border:1px solid var(--garis);border-radius:12px;overflow:hidden;background:#fff;display:grid}
+.galeri-p img{width:100%;aspect-ratio:16/10;object-fit:cover;background:#f1f5f9;display:block}
+.galeri-p input{border:0;border-top:1px solid var(--garis);padding:8px 10px;font:inherit;font-size:12.5px;min-width:0}
+.g-aksi{display:flex;gap:4px;justify-content:flex-end;padding:6px}.g-aksi .ikon-kecil{width:30px;height:30px}.g-aksi svg{width:14px;height:14px}
+.g-tambah{border:1.5px dashed var(--garis-kuat);border-radius:12px;min-height:150px;display:grid;place-items:center;align-content:center;gap:4px;cursor:pointer;color:var(--redup);text-align:center;padding:10px}
+.g-tambah svg{width:26px;height:26px}.g-tambah b{color:var(--brand)}.g-tambah small{font-size:11.5px}
+.g-tambah:hover{border-color:var(--accent);background:var(--biru-l)}
+.g-tambah.memuat{opacity:.6;pointer-events:none}
+.tabel-banding{min-width:520px}
+.tabel-banding td,.tabel-banding th{padding:6px 8px;vertical-align:middle}
+.tabel-banding th{font-size:12px}
+.tabel-banding td.kiri input{width:100%;min-width:140px;height:36px;border:1px solid var(--garis-kuat);border-radius:8px;padding:0 10px;font:inherit;font-size:13px}
+.bd-sel{display:flex;gap:4px;align-items:center;justify-content:center}
+.bd-sel button{width:28px;height:28px;border-radius:8px;border:1px solid var(--garis-kuat);background:#fff;cursor:pointer;font-weight:800;color:var(--redup);flex:none}
+.bd-sel button.on.ya{background:var(--hijau-l);border-color:var(--hijau);color:var(--hijau)}
+.bd-sel button.on.tidak{background:#fef2f2;border-color:#fca5a5;color:var(--merah)}
+.bd-sel input{width:84px;height:28px;border:1px solid var(--garis-kuat);border-radius:8px;padding:0 6px;font:inherit;font-size:12px;min-width:0}
+.galeri-ikon{grid-template-columns:repeat(auto-fill,minmax(86px,1fr))}
+.tabel-banding th,.tabel-banding td{display:table-cell!important}
+.pv2-grafik svg{height:auto;aspect-ratio:264/78}
+.pv2-grafik svg *{stroke:none}
+.pv2-grafik svg line{stroke:#cbd5e1}
+.pv2-grafik svg text{font-weight:600;font-family:inherit}
+.dp-badan.lebar{grid-template-columns:minmax(0,1fr)}.dp-badan.lebar .dp-kanan{display:none}
+.pg-batang{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:84px;align-items:end;border-bottom:0}
+.pg-kol{height:100%;display:grid;grid-template-rows:1fr 14px;align-items:end;justify-items:center;cursor:default}
+.pg-kol:hover .pg-bar{background:color-mix(in srgb,var(--wp) 75%,#000)}
+.pg-bar{width:min(14px,70%);background:var(--wp);border-radius:4px 4px 0 0;box-shadow:0 1px 0 #cbd5e1;display:block}
+.pg-bar.nol{height:1px!important;width:70%;background:#cbd5e1;border-radius:0}
+.pg-kol small{font-size:10px;color:#64748b;line-height:14px}
+.pg-kol{border-bottom:0}
+.dp-kiri>[data-panel-p]>*,[data-banding-p],[data-galeri-p]{min-width:0}
+[data-banding-p],[data-galeri-p]{display:grid;gap:12px}
