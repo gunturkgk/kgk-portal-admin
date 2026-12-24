@@ -1335,3 +1335,40 @@ dialog.tanya [data-panel-p="coba"] p.catatan-kecil svg{flex:none;width:16px;heig
 .kl-aksi .btn svg{width:15px;height:15px}
 @media (max-width:900px){.kl-tabel{display:none}.kl-cadangan{display:grid}}
 @media (max-width:720px){.kl-grid{grid-template-columns:1fr;padding:8px 10px 14px;gap:10px}.kl-alat{padding:12px 10px 2px}.kl-alat select{flex:1 1 140px}.kl-tampil{display:none}.kl-hasil{padding:0 10px 4px}.kl-saring{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.kl-saring .pil-garis{flex:none}}
+
+/* V1.7.42: detail klinik per tab */
+.tab-kl{margin:4px 0 14px}
+.kl-sehat{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:12px;border-radius:12px;background:#f6f9fc}
+.kl-sehat b{display:block;color:var(--teks)}.kl-sehat small{color:var(--redup)}
+.kl-sehat.merah{background:var(--merah-l)}.kl-sehat.kuning{background:var(--kuning-l)}.kl-sehat.hijau{background:var(--hijau-l)}
+table.kl-pesanan td:nth-child(2),table.kl-pesanan th:nth-child(2),table.kl-pesanan td:nth-child(4),table.kl-pesanan th:nth-child(4){display:table-cell}
+
+/* V1.7.42: penyelarasan tampilan (tombol, kartu, tabel) */
+.btn{line-height:1.2}
+.btn svg,.pil-garis svg,.chip svg{flex:none;display:block}
+.btn.kecil{min-height:34px;border-radius:9px}
+.baris-tombol{align-items:center}
+/* tombol aksi di kolom tabel: lebar sama, rata kanan */
+td.aksi-lebar .aksi-klinik,td.aksi-lebar .aksi-versi{display:inline-grid;grid-auto-flow:row;justify-items:stretch;gap:6px;min-width:150px;max-width:none}
+td.aksi-lebar .aksi-klinik .btn,td.aksi-lebar .aksi-versi .btn{width:100%;justify-content:flex-start}
+/* kartu produk sejajar: tinggi sama, kaki di bawah */
+.grid-produk-v2{align-items:stretch}
+.produk-v2{display:flex;flex-direction:column}
+.produk-v2 .pv2-kaki{margin-top:auto}
+.produk-v2 .pk-grid{margin-bottom:14px}
+/* kartu paket dalam satu baris tingginya sama, tombol di bawah */
+.pk-grid{align-items:stretch}
+/* saringan di dalam kartu tanpa garis ganda */
+.kartu .isi-kartu + .saring-pesan,.kartu .saring-pesan:last-child{border-bottom:0}
+/* angka di tabel rata kanan, status di tengah */
+td.angka,th.angka{text-align:right;font-variant-numeric:tabular-nums}
+.kl-grid-beranda{padding-top:16px}
+.pk-item .pk-aksi{margin-top:auto}
+.kl-chip{flex-wrap:nowrap;min-width:0}
+.kl-chip .chip{flex:none}
+.kl-chip .chip:first-child{flex:0 1 auto;min-width:0;display:inline-flex}
+.kl-chip .chip:first-child{overflow:hidden;text-overflow:ellipsis}
+.tab-kl{overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}
+.tab-kl::-webkit-scrollbar{display:none}
+.tab-kl button{flex:1 0 auto}
+@media (max-width:1100px){.tab-kl button span{display:none}.tab-kl button[aria-selected=true] span{display:inline}.tab-kl button{flex:1 0 auto}}
