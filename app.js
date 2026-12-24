@@ -4,7 +4,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1.4.4';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
-const VERSI_PORTAL = 'V1.7.40';
+const VERSI_PORTAL = 'V1.7.41';
 // supabase-js 2.49.4 disalin ke vendor/ (UMD, window.supabase) supaya tidak bergantung CDN.
 const createClient = DEMO ? null : window.supabase && window.supabase.createClient;
 if (!DEMO && !createClient) document.getElementById('isi').innerHTML = '<div class="kosong">Pustaka Supabase gagal dimuat. Muat ulang halaman.</div>';
@@ -365,9 +365,113 @@ function halRingkasan() {
   }) + peringatan().map(strip).join('') + panelKuota() + kartu('klinik', 'Klinik Terbaru', tabelKlinik(S.klinik.slice(0, 6)), `<a class="pil-garis" href="#klinik">Semua ${S.klinik.length} klinik</a>`, 'tegas');
 }
 
-function halKlinik() {
-  return hero({ judul: 'Klinik Pelanggan', sub: `${S.klinik.length} klinik terdaftar. Klik baris untuk melihat detail, lokasi dan kuota.` }) + kartu('klinik', 'Semua Klinik', tabelKlinik(S.klinik), '', 'tegas');
+// V1.7.41: Klinik Pelanggan ditata ulang: ringkasan, cari & saring, kartu klinik (otomatis di layar < 900 px), atau tabel.
+const KL = { cari: '', saring: 'SEMUA', produk: '', urut: 'baru', tampilan: localStorage.getItem('kgk-portal-klinik-tampilan') === 'tabel' ? 'tabel' : 'kartu' };
+const umurLapor = (k) => (k.lapor_terakhir ? (Date.now() - new Date(k.lapor_terakhir)) / 864e5 : Infinity);
+function versiTertinggal(k) {
+  if (!k.instalasi_id || !k.versi) return null;
+  let r = null; try { r = rilisUntuk(k); } catch { r = null; }
+  return r && bandingVersi(r.versi, k.versi) > 0 ? r.versi : null;
 }
+function infoKlinik(k) {
+  const sisa = hariLagi(k.aktif_sampai);
+  const habis = ['DICABUT', 'TERBATAS'].includes(k.status_lisensi) || (sisa != null && sisa < 0);
+  const segera = !habis && sisa != null && sisa <= 14;
+  const baru = versiTertinggal(k);
+  const telat = !!k.instalasi_id && umurLapor(k) > 2;
+  const bahaya = habis || k.buka_luar_kota_7h > 0 || k.cadangan_ok === false || (!!k.instalasi_id && umurLapor(k) > 3) || k.db_sel_persen >= 80;
+  const waspada = segera || !!baru || telat || k.status_lisensi === 'TENGGANG' || (k.trigger_total && k.trigger_jalan < k.trigger_total);
+  const sehat = !k.instalasi_id ? 'abu' : bahaya ? 'merah' : waspada ? 'kuning' : 'hijau';
+  const alasan = [habis && 'masa aktif habis', segera && 'masa aktif segera habis', baru && 'versi tertinggal', telat && 'tidak lapor > 2 hari', k.buka_luar_kota_7h > 0 && 'lokasi janggal', k.cadangan_ok === false && 'cadangan gagal', k.db_sel_persen >= 80 && 'database hampir penuh'].filter(Boolean);
+  return { sisa, habis, segera, baru, telat, sehat, alasan, aktif: !!k.instalasi_id && !habis };
+}
+const SARING_KL = [
+  ['SEMUA', 'Semua', () => true],
+  ['AKTIF', 'Aktif', (k, i) => i.aktif],
+  ['SEGERA', 'Segera habis', (k, i) => i.segera],
+  ['HABIS', 'Kedaluwarsa', (k, i) => i.habis],
+  ['COBA', 'Masa coba', (k) => k.paket === 'DEMO'],
+  ['VERSI', 'Versi lama', (k, i) => !!i.baru],
+  ['LAPOR', 'Tidak lapor', (k, i) => i.telat],
+  ['BELUM', 'Belum aktif', (k) => !k.instalasi_id],
+];
+function pendapatanBulanan() {
+  // Perkiraan pendapatan langganan per bulan: pembayaran Premium terakhir tiap klinik yang masih aktif.
+  let total = 0;
+  S.klinik.forEach((k) => {
+    if (k.paket !== 'PREMIUM' || !(hariLagi(k.aktif_sampai) >= 0)) return;
+    const p = S.pesanan.filter((x) => x.status === 'LUNAS' && x.klinik_id === k.id && x.periode !== 'COBA').sort((a, b) => new Date(b.lunas_pada || b.dibuat_pada) - new Date(a.lunas_pada || a.dibuat_pada))[0];
+    if (!p) {
+      // Belum ada pembayaran yang terhubung: perkirakan dari harga paket Premium produknya.
+      const pk = ((S.toko && S.toko.paket) || []).filter((x) => (x.produk || 'kgk-basic') === (k.produk || 'kgk-basic') && x.bulan && x.aktif !== false);
+      const pilih = pk.find((x) => x.bulan === (hariLagi(k.aktif_sampai) > 45 ? 12 : 1)) || pk[0];
+      if (pilih) total += pilih.harga_rp / pilih.bulan;
+      return;
+    }
+    const bulan = /TAHUN/.test(p.periode || '') ? 12 : Number(String(p.periode || '').replace(/\D/g, '')) || 1;
+    total += p.harga_rp / bulan;
+  });
+  return Math.round(total);
+}
+function kartuKlinik(k) {
+  const i = infoKlinik(k), pr = daftarProduk().find((p) => p.kode === (k.produk || 'kgk-basic')) || {};
+  const masa = !k.aktif_sampai ? `<div class="kl-masa"><span>Masa aktif</span><b>Permanen</b></div>`
+    : `<div class="kl-masa"><span>Masa aktif</span><b class="${i.habis ? 'teks-merah' : i.segera ? 'teks-kuning' : ''}">${i.sisa < 0 ? 'Lewat ' + -i.sisa + ' hari' : i.sisa === 0 ? 'Habis hari ini' : i.sisa + ' hari lagi'}</b><small>s.d. ${tgl(k.aktif_sampai)}</small>${meter(i.sisa < 0 ? 0 : Math.min(100, (i.sisa / 30) * 100), i.habis ? 'var(--merah)' : i.segera ? '#c98a00' : 'var(--hijau)')}</div>`;
+  const tagihan = pemilik() && k.instalasi_id && k.paket !== 'PENGEMBANG' ? `<button type="button" class="btn btn-garis kecil" data-tagihan="${esc(k.id)}">${ik('uang')}${k.paket === 'PREMIUM' ? 'Perpanjang' : k.paket === 'LITE' ? 'Tawarkan Premium' : 'Buat tagihan'}</button>` : '';
+  const aksi = aksiKlinik(k).replace(/^<span class="baris-tombol aksi-versi aksi-klinik">|<\/span>$/g, '');
+  return `<article class="kl-kartu" data-ke="#klinik/${esc(k.id)}" style="--wp:${esc(pr.warna || '#0f766e')}" tabindex="0" aria-label="${esc(k.nama)}">
+    <div class="kl-atas"><span class="kl-ikon">${ikProduk(pr.ikon || 'gigi')}</span><div class="kl-nama"><b>${esc(k.nama)}</b><small>${esc(k.nama_pemilik || '—')} · ${esc(k.kota || '—')}</small></div><span class="kl-dot ${i.sehat}" title="${esc(i.alasan.length ? 'Perlu dicek: ' + i.alasan.join(', ') : k.instalasi_id ? 'Sehat' : 'Belum diaktifkan')}"></span></div>
+    <div class="kl-chip">${produk(k)}${statusChip(k)}</div>
+    ${masa}
+    <div class="kl-info"><div><span>Versi</span><b>${esc(k.versi || '—')}</b>${k.versi ? (i.baru ? `<span class="chip kuning">${ik('atas')}Ada ${esc(i.baru)}</span>` : '<span class="chip hijau">Terbaru</span>') : ''}</div><div><span>Lapor terakhir</span><b class="${i.telat ? 'teks-merah' : ''}">${k.instalasi_id ? relatif(k.lapor_terakhir) : 'Belum aktif'}</b></div></div>
+    <div class="kl-aksi">${aksi}${tagihan}<a class="btn btn-garis kecil kl-detail" href="#klinik/${esc(k.id)}">Detail${ik('kanan')}</a></div>
+  </article>`;
+}
+function daftarKlinikTampil() {
+  const q = KL.cari.trim().toLowerCase(), f = (SARING_KL.find((s) => s[0] === KL.saring) || SARING_KL[0])[2];
+  const d = S.klinik.filter((k) => (!KL.produk || (k.produk || 'kgk-basic') === KL.produk) && f(k, infoKlinik(k)) && (!q || [k.nama, k.kota, k.nama_pemilik, k.whatsapp, k.email, k.versi].some((v) => String(v || '').toLowerCase().includes(q))));
+  const t = (v) => (v ? new Date(v).getTime() : 0);
+  const urut = { baru: (a, b) => t(b.dibuat_pada) - t(a.dibuat_pada), nama: (a, b) => String(a.nama).localeCompare(String(b.nama), 'id'), masa: (a, b) => (hariLagi(a.aktif_sampai) ?? 1e9) - (hariLagi(b.aktif_sampai) ?? 1e9), lapor: (a, b) => t(a.lapor_terakhir) - t(b.lapor_terakhir) }[KL.urut];
+  return urut ? d.slice().sort(urut) : d;
+}
+function isiDaftarKlinik() {
+  const semua = S.klinik.filter((k) => !KL.produk || (k.produk || 'kgk-basic') === KL.produk);
+  const chip = SARING_KL.map(([kode, label, f]) => { const n = semua.filter((k) => f(k, infoKlinik(k))).length; return (kode === 'SEMUA' || n) ? `<button type="button" class="pil-garis${KL.saring === kode ? ' aktif' : ''}" data-kl-saring="${kode}">${label} <b>${n}</b></button>` : ''; }).join('');
+  const d = daftarKlinikTampil();
+  const kosong = `<div class="kosong">${S.klinik.length ? 'Tidak ada klinik yang cocok dengan pencarian atau saringan ini.' : 'Belum ada klinik. Klinik muncul setelah pesanan ditandai lunas.'}</div>`;
+  const kartuHtml = `<div class="kl-grid${KL.tampilan === 'tabel' ? ' kl-cadangan' : ''}">${d.map(kartuKlinik).join('')}</div>`;
+  return `<div class="saring-pesan kl-saring">${chip}</div><div class="kl-hasil"><small class="redup">${d.length} dari ${S.klinik.length} klinik</small></div>` +
+    (!d.length ? kosong : KL.tampilan === 'tabel' ? `<div class="kl-tabel">${tabelKlinik(d)}</div>` + kartuHtml : kartuHtml);
+}
+function gambarDaftarKlinik() { const w = $('#klinikWadah'); if (w) w.innerHTML = isiDaftarKlinik(); }
+function halKlinik() {
+  if (!RILIS) muatRilis().then(() => { if (/^#klinik\/?$/.test(location.hash) && $('#klinikWadah')) { const c = document.activeElement && document.activeElement.id; $('#isi').innerHTML = halKlinik(); if (c) { const el = document.getElementById(c); if (el) { el.focus(); if (el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length); } } } }).catch(() => {});
+  const info = S.klinik.map(infoKlinik);
+  const aktif = info.filter((i) => i.aktif).length, segera = info.filter((i) => i.segera).length, versi = info.filter((i) => i.baru).length, telat = info.filter((i) => i.telat).length, mrr = pendapatanBulanan();
+  const prod = [...new Set(S.klinik.map((k) => k.produk || 'kgk-basic'))];
+  const alat = `<div class="kl-alat"><label class="kl-cari"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="klinikCari" placeholder="Cari nama klinik, kota, pemilik, WA…" value="${esc(KL.cari)}" autocomplete="off"></label>
+    ${prod.length > 1 || daftarProduk().length > 1 ? `<select id="klinikProduk" aria-label="Produk"><option value="">Semua produk</option>${daftarProduk().filter((p) => prod.includes(p.kode)).map((p) => `<option value="${esc(p.kode)}"${KL.produk === p.kode ? ' selected' : ''}>${esc(p.nama)}</option>`).join('')}</select>` : ''}
+    <select id="klinikUrut" aria-label="Urutkan">${[['baru', 'Terbaru'], ['nama', 'Nama A–Z'], ['masa', 'Masa aktif terdekat'], ['lapor', 'Paling lama tidak lapor']].map(([v, l]) => `<option value="${v}"${KL.urut === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+    <span class="kl-tampil" role="group" aria-label="Tampilan"><button type="button" data-kl-tampilan="kartu" class="${KL.tampilan === 'kartu' ? 'aktif' : ''}" aria-pressed="${KL.tampilan === 'kartu'}">${ik('kotak')}<span>Kartu</span></button><button type="button" data-kl-tampilan="tabel" class="${KL.tampilan === 'tabel' ? 'aktif' : ''}" aria-pressed="${KL.tampilan === 'tabel'}">${ik('menu')}<span>Tabel</span></button></span></div>`;
+  return hero({
+    judul: 'Klinik Pelanggan',
+    sub: `${S.klinik.length} klinik terdaftar. Ketuk kartu untuk detail, lokasi dan kuota.`,
+    kpi: tileKpi('klinik', aktif, 'Klinik aktif') + tileKpi('jam', segera, 'Habis ≤ 14 hari') + tileKpi('atas', versi, 'Versi tertinggal') + tileKpi('denyut', telat, 'Tidak lapor', '> 2 hari') +
+      tileKpi('uang', `<span class="rp-penuh">${rp(mrr)}</span><span class="rp-ringkas">${rpRingkas(mrr)}</span>`, 'Langganan', 'per bulan'),
+  }) + kartu('klinik', 'Semua Klinik', alat + `<div id="klinikWadah">${isiDaftarKlinik()}</div>`, `<span class="pil-garis" style="cursor:default">${S.klinik.length} klinik</span>`, 'tegas kl-kartu-besar');
+}
+document.addEventListener('input', (e) => { if (e.target.id === 'klinikCari') { KL.cari = e.target.value; gambarDaftarKlinik(); } });
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'klinikUrut') { KL.urut = e.target.value; gambarDaftarKlinik(); }
+  if (e.target.id === 'klinikProduk') { KL.produk = e.target.value; gambarDaftarKlinik(); }
+});
+document.addEventListener('click', (e) => {
+  const s = e.target.closest('[data-kl-saring]');
+  if (s) { KL.saring = s.dataset.klSaring; gambarDaftarKlinik(); return; }
+  const t = e.target.closest('[data-kl-tampilan]');
+  if (t) { KL.tampilan = t.dataset.klTampilan; try { localStorage.setItem('kgk-portal-klinik-tampilan', KL.tampilan); } catch {} document.querySelectorAll('[data-kl-tampilan]').forEach((b) => { const on = b === t; b.classList.toggle('aktif', on); b.setAttribute('aria-pressed', on); }); gambarDaftarKlinik(); }
+});
+document.addEventListener('keydown', (e) => { const c = e.target.closest && e.target.closest('.kl-kartu[data-ke]'); if (c && e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); location.hash = c.dataset.ke; } });
 
 async function halDetail(id) {
   const k = S.klinik.find((x) => x.id === id);
@@ -898,7 +1002,9 @@ function formSasaran(r) {
     <div class="baris-tombol"><button type="submit" class="btn btn-utama kecil">${ik('centang')}Simpan sasaran</button><button type="button" class="btn btn-garis kecil" data-rilis-atur="${r.id}">Batal</button></div></form>`;
 }
 function rilisUntuk(k) {
-  return (RILIS.daftar || []).filter((r) => r.aktif && (r.produk || 'kgk-basic') === (k.produk || 'kgk-basic') && (r.sasaran !== 'PILIH' || (r.klinik || []).includes(k.id)))
+  // Produk yang memakai aplikasi produk lain (mis. Terapis memakai rilis KGK Pro Dental) ikut rilis aplikasi itu.
+  const pk = daftarProduk().find((p) => p.kode === (k.produk || 'kgk-basic')), app = (pk && pk.aplikasi) || k.produk || 'kgk-basic';
+  return ((RILIS && RILIS.daftar) || []).filter((r) => r.aktif && (r.produk || 'kgk-basic') === app && (r.sasaran !== 'PILIH' || (r.klinik || []).includes(k.id)))
     .sort((a, b) => new Date(b.dibuat_pada) - new Date(a.dibuat_pada))[0] || null;
 }
 // V1.7.29: Portal segar sendiri (segarDiam).
@@ -1828,7 +1934,7 @@ async function rpc(nama, arg) {
   return r.data;
 }
 document.addEventListener('click', async (e) => {
-  const tr = e.target.closest('tr[data-ke]');
+  const tr = e.target.closest('tr[data-ke], .kl-kartu[data-ke]');
   if (tr && !e.target.closest('a,button')) { location.hash = tr.dataset.ke; return; }
   const sp = e.target.closest('[data-saring-pesan]');
   if (sp) { PESAN_SARING = sp.dataset.saringPesan; await router(); pilihTabPesanan('semua'); return; }

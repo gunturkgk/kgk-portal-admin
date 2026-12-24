@@ -1285,3 +1285,53 @@ dialog.dlg-tagihan{width:min(560px,calc(100vw - 24px))}
 .cu-baris input:disabled{background:#f3f5f8}
 dialog.tanya [data-panel-p="coba"] p.catatan-kecil{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:#fff7e6;color:#5c3d00}
 dialog.tanya [data-panel-p="coba"] p.catatan-kecil svg{flex:none;width:16px;height:16px;margin-top:1px}
+
+/* V1.7.41: Klinik Pelanggan — ringkasan 5 kotak, cari & saring, kartu klinik */
+.kpi:has(>div:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (max-width:1250px){.kpi:has(>div:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:720px){.kpi:has(>div:nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:has(>div:nth-child(5))>div:nth-child(5){grid-column:1/-1}}
+.kl-alat{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 16px 4px}
+.kl-cari{flex:1 1 260px;display:flex;align-items:center;gap:8px;min-height:42px;padding:0 12px;border:1px solid var(--garis);border-radius:12px;background:#f6f9fc}
+.kl-cari:focus-within{border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.kl-cari svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--redup);stroke-width:2;stroke-linecap:round}
+.kl-cari input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14px;color:var(--teks);outline:none;padding:0}
+.kl-alat select{min-height:42px;padding:0 10px;border:1px solid var(--garis);border-radius:12px;background:#fff;font:inherit;font-size:13px;font-weight:700;color:var(--teks);max-width:100%}
+.kl-tampil{display:inline-flex;padding:3px;border:1px solid var(--garis);border-radius:12px;background:#f6f9fc}
+.kl-tampil button{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border:0;border-radius:9px;background:none;font:inherit;font-size:13px;font-weight:800;color:var(--redup);cursor:pointer}
+.kl-tampil button svg{width:16px;height:16px}
+.kl-tampil button.aktif{background:#fff;color:var(--brand);box-shadow:0 1px 4px rgba(23,52,92,.14)}
+.kl-saring{border-bottom:0;padding-bottom:4px}
+.kl-hasil{padding:0 16px 6px}
+.kl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;padding:8px 16px 18px}
+.kl-cadangan{display:none}
+.kl-kartu{position:relative;display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--garis);border-radius:18px;background:#fff;cursor:pointer;transition:box-shadow .15s,transform .15s,border-color .15s;min-width:0}
+.kl-kartu::before{content:"";position:absolute;inset:0 0 auto;height:4px;border-radius:18px 18px 0 0;background:var(--wp)}
+.kl-kartu:hover,.kl-kartu:focus-visible{border-color:color-mix(in srgb,var(--wp) 45%,var(--garis));box-shadow:0 10px 26px rgba(23,52,92,.12);transform:translateY(-1px);outline:none}
+.kl-atas{display:flex;align-items:center;gap:12px;min-width:0}
+.kl-ikon{width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--wp) 13%,#fff);color:var(--wp)}
+.kl-ikon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.kl-nama{min-width:0;flex:1}
+.kl-nama b{display:block;font-size:16px;line-height:1.25;color:var(--brand);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kl-nama small{display:block;color:var(--redup);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kl-dot{width:12px;height:12px;flex:none;border-radius:50%;background:#94a3b8;box-shadow:0 0 0 4px #94a3b833}
+.kl-dot.hijau{background:var(--hijau);box-shadow:0 0 0 4px color-mix(in srgb,var(--hijau) 20%,transparent)}
+.kl-dot.kuning{background:#d99a00;box-shadow:0 0 0 4px #d99a0033}
+.kl-dot.merah{background:var(--merah);box-shadow:0 0 0 4px color-mix(in srgb,var(--merah) 20%,transparent)}
+.kl-chip{display:flex;flex-wrap:wrap;gap:6px}
+.kl-chip .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.kl-masa{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:2px 10px;padding:10px 12px;border-radius:12px;background:#f6f9fc}
+.kl-masa>span{font-size:12px;font-weight:700;color:var(--redup)}
+.kl-masa>b{justify-self:end;font-size:14px;color:var(--teks)}
+.kl-masa>small{grid-column:1/-1;color:var(--redup);font-size:12px}
+.kl-masa .meter{grid-column:1/-1;margin-top:4px}
+.teks-merah{color:var(--merah)!important}.teks-kuning{color:var(--kuning)!important}
+.kl-info{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kl-info>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.kl-info span:first-child{font-size:12px;font-weight:700;color:var(--redup)}
+.kl-info b{font-size:13.5px;color:var(--teks);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kl-info .chip{align-self:flex-start;font-size:11px}
+.kl-aksi{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:10px;border-top:1px dashed var(--garis)}
+.kl-aksi .kl-detail{margin-left:auto}
+.kl-aksi .btn svg{width:15px;height:15px}
+@media (max-width:900px){.kl-tabel{display:none}.kl-cadangan{display:grid}}
+@media (max-width:720px){.kl-grid{grid-template-columns:1fr;padding:8px 10px 14px;gap:10px}.kl-alat{padding:12px 10px 2px}.kl-alat select{flex:1 1 140px}.kl-tampil{display:none}.kl-hasil{padding:0 10px 4px}.kl-saring{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.kl-saring .pil-garis{flex:none}}
