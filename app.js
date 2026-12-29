@@ -4,7 +4,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1.4.4';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
-const VERSI_PORTAL = 'V1.7.48';
+const VERSI_PORTAL = 'V1.7.49';
 // supabase-js 2.49.4 disalin ke vendor/ (UMD, window.supabase) supaya tidak bergantung CDN.
 const createClient = DEMO ? null : window.supabase && window.supabase.createClient;
 if (!DEMO && !createClient) document.getElementById('isi').innerHTML = '<div class="kosong">Pustaka Supabase gagal dimuat. Muat ulang halaman.</div>';
@@ -53,6 +53,7 @@ const P = {
   gambar: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
   palet: '<path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.6 1.6 0 0 1 12 22z"/><circle cx="7.5" cy="10.5" r="1.2"/><circle cx="12" cy="7" r="1.2"/><circle cx="16.5" cy="10.5" r="1.2"/>',
   atas: '<path d="m18 15-6-6-6 6"/>',
+  unggah: '<path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 16V4M7 9l5-5 5 5"/>',
   bawahPanah: '<path d="m6 9 6 6 6-6"/>',
   bintang: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   grafik: '<path d="M3 3v18h18M7 15l4-4 3 3 5-6"/>',
@@ -1082,41 +1083,91 @@ document.addEventListener('click', async (e) => {
   } catch (er) { toast('Gagal: ' + er.message, true); }
 });
 // ---------------------------------------------------------------- rilis aplikasi & Halaman Pemasangan (V1.7.4)
-let RILIS = null, RILIS_TAB = 'daftar';
+// V1.7.49: unggah + versi aktif di atas, daftar rilis sejajar, galat jujur dengan Coba lagi, unggah 4 berkas sekaligus.
+let RILIS = null, RILIS_TAB = 'daftar', UNGGAH = { status: 'kosong' }, RILIS_SEMUA = false;
+const tglRilis = (d) => (d ? fmt(d, { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' }) + ' · ' + jamMenit(d) : '—');
+const ukuranRilis = (kb) => (Number(kb || 0) >= 1024 ? (kb / 1024).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' MB' : Number(kb || 0).toLocaleString('id-ID') + ' KB');
+// Rilis yang ditawarkan ke semua klinik: aturan yang sama dengan rilis_terbaru_ di database (aktif, sasaran SEMUA, diunggah terakhir).
+function rilisUtama(produk = 'kgk-basic') {
+  return ((RILIS && RILIS.daftar) || []).filter((r) => r.aktif && r.sasaran !== 'PILIH' && (r.produk || 'kgk-basic') === produk).sort((a, b) => new Date(b.dibuat_pada) - new Date(a.dibuat_pada) || b.id - a.id)[0] || null;
+}
+function galatRilis(er) {
+  const m = (er && er.message) || String(er || ''), k = er && er.code;
+  if (k === '57014' || /statement timeout/i.test(m)) return ['Database terlalu lama menjawab', 'Rilis yang sudah diunggah tetap aman, hanya daftarnya yang belum bisa dibaca. Coba lagi sebentar.'];
+  if (k === 'PGRST202') return ['Fitur rilis belum terpasang di database', 'Hubungi pengembang Portal untuk memasangnya.'];
+  if (/fetch|network|koneksi/i.test(m)) return ['Tidak tersambung ke internet', 'Periksa koneksi, lalu coba lagi.'];
+  return ['Daftar rilis belum bisa dibaca', m];
+}
+function kartuUnggah() {
+  const u = UNGGAH, d = (RILIS && RILIS.daftar) || [];
+  if (u.status === 'jalan') {
+    const pct = Math.round((u.i / u.n) * 100);
+    return `<div class="isi-kartu ru-isi"><div class="ru-berkas"><span class="ru-ik putar">${ik('unggah')}</span><div><b>${esc(u.versi)}</b><small>Sedang diunggah, jangan tutup halaman ini.</small></div></div>
+      <div class="ru-jalan" role="progressbar" aria-label="Unggah rilis" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+      <div class="ru-angka" aria-live="polite"><b>${pct}%</b><small>${u.i} dari ${u.n} berkas</small></div></div>`;
+  }
+  if (u.status === 'selesai') {
+    return `<div class="isi-kartu ru-isi"><div class="ru-berkas hijau"><span class="ru-ik">${ik('centang')}</span><div><b>${esc(u.versi)} sudah terunggah</b><small>${u.n} berkas masuk. Klinik belum ditawari sebelum kamu aktifkan.</small></div></div>
+      <div class="ru-tombol"><button type="button" class="btn btn-garis" data-unggah-ulang>Nanti saja</button><button type="button" class="btn btn-utama" data-rilis-aktif="${u.id}" data-nilai="1">${ik('centang')}Aktifkan sekarang</button></div></div>`;
+  }
+  if (u.status === 'siap' || u.status === 'gagal') {
+    const lama = d.find((r) => r.versi === u.versi && (r.produk || 'kgk-basic') === u.produk), akt = rilisUtama(u.produk);
+    const beda = akt ? bandingVersi(u.versi, akt.versi) : 1;
+    const tanda = lama && lama.aktif ? ['merah', 'Sudah aktif', 'Versi ini sudah aktif, jadi tidak perlu diunggah lagi.'] : lama ? ['kuning', 'Pernah diunggah', 'Berkas lama versi ini akan diganti dengan yang baru.']
+      : beda < 0 ? ['kuning', 'Lebih lama', `Versi yang aktif sekarang ${akt.versi}, lebih baru dari berkas ini.`] : ['hijau', 'Versi baru', akt ? `Menggantikan ${akt.versi} setelah kamu aktifkan.` : 'Siap menjadi rilis pertama.'];
+    return `<form class="isi-kartu ru-isi" id="formRilis"><div class="ru-berkas"><span class="ru-ik">${ik('kotak')}</span><div><b>${esc(u.versi)}</b><small>${u.n} berkas · ${ukuranRilis(u.kb)}</small></div></div>
+      <p class="ru-ket"><span class="chip ${tanda[0]}">${tanda[1]}</span>${esc(tanda[2])}</p>
+      ${u.status === 'gagal' ? `<div class="ru-galat" role="alert">${ik('peringatan')}<span><b>Unggahan berhenti</b>${esc(u.pesan || '')}</span></div>` : ''}
+      <label class="isian">Catatan untuk klinik (opsional)<input name="catatan" maxlength="300" placeholder="mis. Tampilan Kunjungan baru" value="${esc(u.catatan || '')}"></label>
+      <div class="ru-tombol"><button type="button" class="btn btn-garis" data-unggah-ulang>Ganti berkas</button><button type="submit" class="btn btn-utama"${lama && lama.aktif ? ' disabled' : ''}>${ik('unggah')}${u.status === 'gagal' ? 'Coba lagi' : 'Unggah'}</button></div></form>`;
+  }
+  return `<div class="isi-kartu ru-isi"><label class="unggah-zona ru-zona"><input type="file" id="berkasRilis" accept=".json,application/json" aria-label="Pilih berkas rilis"><span class="unggah-ik">${ik('unggah')}</span><b>Pilih atau tarik berkas rilis ke sini</b><small>Namanya berakhiran -rilis.json</small></label>
+    ${u.pesan ? `<div class="ru-galat" role="alert">${ik('peringatan')}<span><b>Berkas ditolak</b>${esc(u.pesan)}</span></div>` : ''}
+    <ol class="ru-langkah"><li><b>1</b>Pilih berkas</li><li><b>2</b>Unggah</li><li><b>3</b>Aktifkan</li></ol></div>`;
+}
+function kartuAktif() {
+  if (!RILIS) return `<div class="ra-isi">${'<span class="rangka"></span>'.repeat(3)}</div>`;
+  if (RILIS.galat) return `<div class="kosong-besar"><span class="kb-ik kuning">${ik('peringatan')}</span><b>${esc(RILIS.galat[0])}</b><small>${esc(RILIS.galat[1])}</small><div class="baris-tombol"><button type="button" class="btn btn-utama" data-rilis-muat>Coba lagi</button></div></div>`;
+  const r = rilisUtama();
+  if (!r) return `<div class="kosong-besar"><span class="kb-ik">${ik('server')}</span><b>Belum ada versi aktif</b><small>Unggah rilis lalu tekan Aktifkan supaya pembeli bisa memasang aplikasi.</small></div>`;
+  const ikut = S.klinik.filter((k) => k.instalasi_id && k.versi && rilisUntuk(k)), baru = ikut.filter((k) => bandingVersi(rilisUntuk(k).versi, k.versi) <= 0).length, pct = ikut.length ? Math.round((baru / ikut.length) * 100) : 0;
+  return `<div class="ra-isi"><div class="ra-atas"><div><small>Dipakai pembeli sekarang</small><b class="ra-versi">${esc(r.versi)}</b></div><span class="chip hijau">${ik('centang')}Aktif</span></div>
+    ${r.catatan ? `<p class="ra-catatan">${esc(r.catatan)}</p>` : ''}
+    <dl class="ra-data"><div><dt>Diunggah</dt><dd>${tglRilis(r.dibuat_pada)}</dd></div><div><dt>Isi</dt><dd>${r.berkas} berkas · ${ukuranRilis(r.ukuran_kb)}</dd></div><div><dt>Dipasang</dt><dd>${r.otomatis ? 'Otomatis pukul 02.00' : 'Oleh Pemilik klinik'}</dd></div></dl>
+    <button type="button" class="ra-klinik" data-tab-rilis="versi"><span><b>${baru} dari ${ikut.length} klinik</b> sudah memakai versi terbaru</span>${ik('kanan')}<i><em style="width:${pct}%"></em></i></button>
+    <div class="ru-tombol"><button type="button" class="btn btn-garis" data-rilis-atur="${r.id}">${ik('atur')}Atur sasaran</button><button type="button" class="btn btn-bahaya" data-rilis-aktif="${r.id}" data-nilai="0">Matikan</button></div>${RILIS.atur === r.id ? formSasaran(r) : ''}</div>`;
+}
+function barisRilis(r) {
+  const akt = rilisUtama(r.produk || 'kgk-basic'), utama = akt && akt.id === r.id, lama = akt && bandingVersi(akt.versi, r.versi) > 0;
+  const st = r.aktif ? (utama || r.sasaran === 'PILIH' ? ['hijau', 'Aktif'] : ['abu', 'Tergantikan']) : lama ? ['abu', 'Versi lama'] : ['kuning', 'Belum aktif'];
+  const tombol = r.aktif ? `<button type="button" class="btn btn-garis kecil" data-rilis-aktif="${r.id}" data-nilai="0">Matikan</button>` : `<button type="button" class="btn ${lama ? 'btn-garis' : 'btn-utama'} kecil" data-rilis-aktif="${r.id}" data-nilai="1">${lama ? 'Pakai lagi' : 'Aktifkan'}</button>`;
+  return `<div class="rr-baris${st[0] === 'hijau' ? ' aktif' : st[0] === 'kuning' ? ' siap' : ''}"><span class="rilis-ik">${ik(r.aktif ? 'centang' : 'kotak')}</span>
+    <div class="rr-nama"><b>${esc(r.versi)}</b><small title="${esc(r.catatan || '')}">${esc(r.catatan || 'Tanpa catatan')}</small></div>
+    <div class="rr-waktu"><b>${tglRilis(r.dibuat_pada)}</b><small>${r.berkas} berkas · ${ukuranRilis(r.ukuran_kb)}</small></div>
+    <button type="button" class="rr-sasaran" data-rilis-atur="${r.id}" aria-expanded="${RILIS.atur === r.id && !utama}" title="Atur sasaran"><b>${r.sasaran === 'PILIH' ? (r.klinik || []).length + ' klinik' : 'Semua klinik'}</b><small>${r.otomatis ? 'Otomatis 02.00' : 'Ditawarkan'}</small></button>
+    <span class="chip ${st[0]}">${st[1]}</span>${tombol}${RILIS.atur === r.id && !utama ? formSasaran(r) : ''}</div>`;
+}
 function isiRilis() {
-  const head = (kpi = '') => hero({ judul: 'Rilis Aplikasi', sub: 'Unggah versi aplikasi untuk pembeli. Pembeli memasang lewat Halaman Pemasangan, dan klinik lama memperbarui lewat tombol Perbarui aplikasi.', kpi });
-  if (!RILIS) return head() + '<div class="kosong">Memuat…</div>';
-  if (RILIS.galat) return head() + `<div class="kosong">${esc(RILIS.galat)}</div>`;
-  const d = RILIS.daftar || [], akt = d.find((r) => r.aktif && r.sasaran !== 'PILIH') || d.find((r) => r.aktif);
-  const kpi = tileKpi('denyut', akt ? esc(akt.versi) : '—', 'Versi aktif') + tileKpi('kotak', akt ? akt.berkas : '—', 'Berkas', akt ? Number(akt.ukuran_kb || 0).toLocaleString('id-ID') + ' KB' : '') +
-    tileKpi('server', d.length, 'Rilis', 'diunggah') + tileKpi('web', RILIS.url ? 'Siap' : 'Belum', 'Halaman', 'Pemasangan');
-  const daftar = d.length ? `<div class="rilis-daftar">${d.map((r) => `<div class="rilis-item${r.aktif ? ' aktif' : ''}">
-      <span class="rilis-ik">${ik(r.aktif ? 'centang' : 'kotak')}</span>
-      <div class="rilis-info"><b>${esc(r.versi)}</b><small>${esc(r.catatan || 'Tanpa catatan')}</small><small>${tglJam(r.dibuat_pada)} · ${r.berkas} berkas · ${Number(r.ukuran_kb || 0).toLocaleString('id-ID')} KB</small>
-        <span class="rilis-sasaran"><span class="chip ${r.sasaran === 'PILIH' ? 'biru' : 'abu'}">${r.sasaran === 'PILIH' ? (r.klinik || []).length + ' klinik terpilih' : 'Semua klinik'}</span><span class="chip ${r.otomatis ? 'kuning' : 'abu'}">${r.otomatis ? 'Otomatis 02.00' : 'Ditawarkan'}</span><button type="button" class="tautan-kecil" data-rilis-atur="${r.id}">${RILIS.atur === r.id ? 'Tutup' : 'Atur sasaran'}</button></span></div>
-      <span class="chip ${r.aktif ? 'hijau' : ''}">${r.aktif ? 'Aktif' : 'Belum aktif'}</span>
-      <button type="button" class="btn ${r.aktif ? 'btn-garis' : 'btn-utama'} kecil" data-rilis-aktif="${r.id}" data-nilai="${r.aktif ? '0' : '1'}">${r.aktif ? 'Matikan' : 'Aktifkan'}</button>${RILIS.atur === r.id ? formSasaran(r) : ''}</div>`).join('')}</div>` : '<div class="kosong">Belum ada rilis. Unggah rilis.json lewat kartu Unggah rilis baru.</div>';
-  const unggah = `<form class="isi-kartu rilis-form" id="formRilis">
-      <label class="unggah-zona"><input type="file" name="berkas" accept=".json,application/json" required><span class="unggah-ik">${ik('plus')}</span><b data-nama-berkas>Pilih berkas rilis.json</b><small>Dibuat Tim KGK untuk setiap versi aplikasi</small></label>
-      <label class="isian">Catatan untuk klinik (opsional)<input name="catatan" maxlength="300" placeholder="mis. Perbaikan tampilan & tombol baru"></label>
-      <small class="redup">Rilis baru belum dipakai sampai kamu tekan Aktifkan.</small>
-      <div id="progresRilis" class="progres-rilis" aria-live="polite"></div>
-      <button type="submit" class="btn btn-utama lebar">${ik('centang')}Unggah</button></form>`;
+  const d = (RILIS && RILIS.daftar) || [], siap = RILIS && !RILIS.galat, p = siap ? RILIS.pengguna : null, nP = p ? Number(p.jumlah || 0) : 0, perlu = siap ? perluUpdate().length : 0;
+  const kpi = siap ? tileKpi('server', d.length, 'Rilis', 'tersimpan') + tileKpi('klinik', perlu, 'Perlu update') + tileKpi('web', RILIS.url ? 'Siap' : 'Belum', 'Pemasangan') + tileKpi('orang', p ? `${nP}/${Number(p.batas || 100)}` : '—', 'Akun Google') : '';
+  const kepala = hero({ judul: 'Rilis Aplikasi', sub: 'Unggah versi baru, aktifkan, lalu pantau klinik yang sudah memakainya.', kpi });
+  const atas = `<div class="rr-atas">${kartu('unggah', 'Unggah rilis baru', kartuUnggah())}${kartu('denyut', 'Versi aktif', kartuAktif())}</div>`;
+  if (!siap) return kepala + atas;
+  const BATAS = 5, tampil = RILIS_SEMUA ? d : d.slice(0, BATAS);
+  const daftar = d.length ? `<div class="rr-daftar">${tampil.map(barisRilis).join('')}</div>${d.length > BATAS ? `<button type="button" class="rr-lagi" data-rilis-semua>${RILIS_SEMUA ? 'Ringkas lagi' : `Tampilkan ${d.length - BATAS} versi sebelumnya`}${ik(RILIS_SEMUA ? 'atas' : 'bawahPanah')}</button>` : ''}` : '<div class="kosong">Belum ada rilis yang diunggah.</div>';
   const pemasang = `<form class="isi-kartu rilis-form" id="formPemasang">
       <div class="status-baris"><span class="chip ${RILIS.url ? 'hijau' : 'kuning'}">${RILIS.url ? 'Tersambung' : 'Belum diisi'}</span>${RILIS.url ? `<a class="btn btn-garis kecil" href="${esc(RILIS.url)}" target="_blank" rel="noopener">${ik('web')}Buka</a>` : ''}</div>
       <label class="isian">Alamat Halaman Pemasangan KGK<input name="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(RILIS.url || '')}"></label>
       <small class="redup">Dipakai di tombol "Salin pesan untuk pembeli" dan tombol Perbarui di aplikasi klinik.</small>
       <button type="submit" class="btn btn-garis lebar">${ik('centang')}Simpan alamat</button></form>`;
-  // V1.7.24: tiga tab supaya halaman tidak menumpuk ke bawah.
-  const p = RILIS.pengguna, nP = p ? Number(p.jumlah || 0) : 0;
+  const tanda = S.klinik.filter((k) => { const r = rilisUntuk(k); return (k.instalasi_id && r && k.versi && bandingVersi(r.versi, k.versi) > 0) || kesehatan(k).some((x) => x[0] === 'merah'); }).length;
   const tabs = [
-    ['daftar', 'Daftar rilis|Daftar', d.length, kartu('server', 'Daftar rilis', daftar, '', 'tegas')],
-    ['pemasang', 'Halaman Pemasangan|Pemasang', p && nP >= 70 ? '!' : '', `<div class="rilis-grid">${kartu('web', 'Halaman Pemasangan', pemasang)}${kartuBatasPemasang() || '<div></div>'}</div>`],
-    ['versi', 'Versi klinik|Klinik', S.klinik.filter((k) => { const r = rilisUntuk(k); return (k.instalasi_id && r && k.versi && bandingVersi(r.versi, k.versi) > 0) || kesehatan(k).some((x) => x[0] === 'merah'); }).length || '', kartu('klinik', 'Versi tiap klinik', isiVersiKlinik(), tombolIngatkanSemua(), 'tegas')],
-    ['unggah', 'Unggah rilis baru|Unggah', '', `<div class="rilis-satu">${kartu('plus', 'Unggah rilis baru', unggah)}</div>`]
+    ['daftar', 'Rilis|Rilis', d.length, atas + kartu('server', 'Semua rilis', daftar)],
+    ['versi', 'Versi klinik|Klinik', tanda || '', kartu('klinik', 'Versi tiap klinik', isiVersiKlinik(), tombolIngatkanSemua(), 'versi-kartu')],
+    ['pemasang', 'Halaman Pemasangan|Pemasangan', p && nP >= 70 ? '!' : '', `<div class="rilis-grid">${kartu('web', 'Halaman Pemasangan', pemasang)}${kartuBatasPemasang() || '<div></div>'}</div>`]
   ];
   if (!tabs.some(([k]) => k === RILIS_TAB)) RILIS_TAB = 'daftar';
-  return head(kpi) + `<div class="tab-pesan" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" data-tab-rilis="${k}" aria-selected="${k === RILIS_TAB}"><span class="tp-panjang">${esc(l.split('|')[0])}</span><span class="tp-pendek">${esc(l.split('|')[1])}</span>${n !== '' && n != null ? `<span class="lencana ${n === '!' ? (nP >= 90 ? 'merah' : 'kuning') : 'biru'}">${n}</span>` : ''}</button>`).join('')}</div>` +
+  return kepala + `<div class="tab-pesan" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" data-tab-rilis="${k}" aria-selected="${k === RILIS_TAB}"><span class="tp-panjang">${esc(l.split('|')[0])}</span><span class="tp-pendek">${esc(l.split('|')[1])}</span>${n !== '' && n != null ? `<span class="lencana ${n === '!' ? (nP >= 90 ? 'merah' : 'kuning') : 'biru'}">${n}</span>` : ''}</button>`).join('')}</div>` +
     tabs.map(([k, , , isi]) => `<div class="panel-pesan" data-panel-rilis="${k}"${k === RILIS_TAB ? '' : ' hidden'}>${isi}</div>`).join('');
 }
 // V1.7.23: akun Google yang memakai Halaman Pemasangan. Selama aplikasi Google "KGK Pemasang" belum diverifikasi,
@@ -1264,19 +1315,41 @@ function halRilis() {
   muatRilis();
   return `<div id="isiRilis">${isiRilis()}</div>`;
 }
-document.addEventListener('change', (e) => {
-  if (!e.target.matches('#formRilis input[type=file]')) return;
-  const f = e.target.files[0], n = e.target.closest('.unggah-zona').querySelector('[data-nama-berkas]');
-  n.textContent = f ? f.name : 'Pilih berkas rilis.json'; e.target.closest('.unggah-zona').classList.toggle('terisi', !!f);
+document.addEventListener('change', async (e) => {
+  if (!e.target.matches('#berkasRilis')) return;
+  const f = e.target.files[0]; if (!f) return;
+  const tolak = (pesan) => { UNGGAH = { status: 'kosong', pesan }; gambarRilis(); };
+  let j;
+  try { j = JSON.parse(await f.text()); } catch { return tolak(`"${f.name}" bukan berkas rilis. Pilih berkas yang namanya berakhiran -rilis.json.`); }
+  const files = j && Array.isArray(j.files) ? j.files : [];
+  if (!/^V[0-9]+(\.[0-9]+){1,4}$/.test((j && j.versi) || '') || !files.length || !files.some((x) => x.name === 'appsscript' && x.type === 'JSON')) return tolak(`"${f.name}" tidak lengkap. Unduh ulang berkas rilisnya, lalu pilih lagi.`);
+  UNGGAH = { status: 'siap', files, versi: j.versi, produk: j.produk || 'kgk-basic', n: files.length, kb: Math.round(f.size / 1024), catatan: j.catatan || '' };
+  gambarRilis();
 });
+document.addEventListener('input', (e) => { if (e.target.matches('#formRilis [name=catatan]')) UNGGAH.catatan = e.target.value; });
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-unggah-ulang]')) { UNGGAH = { status: 'kosong' }; return gambarRilis(); }
+  if (e.target.closest('[data-rilis-semua]')) { RILIS_SEMUA = !RILIS_SEMUA; return gambarRilis(); }
+  if (e.target.closest('[data-rilis-muat]')) { RILIS = null; gambarRilis(); muatRilis(); }
+});
+window.addEventListener('beforeunload', (e) => { if (UNGGAH.status === 'jalan') e.preventDefault(); });
 const gambarRilis = () => { const el = $('#isiRilis'); if (el) el.innerHTML = isiRilis(); };
+function gambarUnggah() { // hanya angka kemajuan, supaya bilahnya bergerak halus
+  const b = $('.ru-jalan'); if (!b || UNGGAH.status !== 'jalan') return;
+  const pct = Math.round((UNGGAH.i / UNGGAH.n) * 100);
+  b.setAttribute('aria-valuenow', pct); b.firstElementChild.style.width = pct + '%'; $('.ru-angka').innerHTML = `<b>${pct}%</b><small>${UNGGAH.i} dari ${UNGGAH.n} berkas</small>`;
+}
+function rilisDemo() {
+  const r = (id, versi, catatan, jam, x = {}) => ({ id, produk: 'kgk-basic', versi, catatan, aktif: false, dibuat_pada: new Date(Date.now() - jam * 36e5).toISOString(), berkas: 92, ukuran_kb: 5120 + id * 12, sasaran: 'SEMUA', klinik: [], otomatis: false, ...x });
+  return { daftar: [r(9, 'V1.6.711.157', 'Alamat pendek klinik', 4, { aktif: true }), r(8, 'V1.6.711.155', 'Uji coba spanduk versi baru', 28, { sasaran: 'PILIH', klinik: S.klinik.slice(0, 1).map((k) => k.id) }), r(7, 'V1.6.711.154', 'Minta akses bantuan dari Beranda', 30), r(6, 'V1.6.711.152', 'Pembaruan dari dalam aplikasi', 80), r(5, 'V1.6.711.150', 'Alamat pendek klinik', 96), r(4, 'V1.6.711.149', 'Pengingat cicilan pindah ke menu akun', 110), r(3, 'V1.6.711.148', '', 170)], url: 'https://script.google.com/macros/s/CONTOH-PEMASANG/exec', pengguna: { jumlah: 12, batas: 100, baru_30hari: 12, terakhir: new Date().toISOString() } };
+}
 async function muatRilis() {
-  if (DEMO) { RILIS = { daftar: [{ id: 2, produk: 'kgk-basic', versi: 'V1.6.711.152', catatan: 'Uji coba pembaruan dari aplikasi', aktif: true, dibuat_pada: new Date().toISOString(), berkas: 92, ukuran_kb: 6215, sasaran: 'PILIH', klinik: S.klinik.slice(0, 1).map((k) => k.id), otomatis: false }, { id: 1, produk: 'kgk-basic', versi: 'V1.6.711.148', catatan: 'Contoh rilis demo', aktif: true, dibuat_pada: new Date(Date.now() - 864e5).toISOString(), berkas: 91, ukuran_kb: 6205, sasaran: 'SEMUA', klinik: [], otomatis: true }], url: 'https://script.google.com/macros/s/CONTOH-PEMASANG/exec' , pengguna: { jumlah: 12, batas: 100, baru_30hari: 12, terakhir: new Date().toISOString() } }; return setTimeout(gambarRilis); }
+  if (DEMO) { RILIS = RILIS && RILIS.daftar ? RILIS : rilisDemo(); return setTimeout(gambarRilis); }
   try {
     const [a, b, c] = await Promise.all([sb.rpc('admin_rilis'), sb.rpc('rilis_info', { p_produk: 'kgk-basic' }), sb.rpc('admin_pengguna_pemasang')]);
     const jumlah = (RILIS && RILIS.jumlah) || {};
-    RILIS = a.error ? { galat: 'Fitur rilis belum terpasang di database portal.' } : { daftar: a.data || [], url: (b.data && b.data.pemasang_url) || '', jumlah, pengguna: c.error ? null : c.data };
-  } catch (er) { RILIS = { galat: er.message }; }
+    RILIS = a.error ? { galat: galatRilis(a.error) } : { daftar: a.data || [], url: (b.data && b.data.pemasang_url) || '', jumlah, pengguna: c.error ? null : c.data };
+  } catch (er) { RILIS = { galat: galatRilis(er) }; }
   gambarRilis();
 }
 document.addEventListener('submit', async (e) => {
@@ -1303,39 +1376,52 @@ document.addEventListener('submit', async (e) => {
   }
   if (f.id !== 'formRilis') return;
   e.preventDefault();
-  const pr = $('#progresRilis'), tb = f.querySelector('button[type=submit]');
-  let j;
-  try { j = JSON.parse(await f.elements.berkas.files[0].text()); } catch { return toast('Berkas bukan rilis.json yang benar.', true); }
-  const files = Array.isArray(j.files) ? j.files : [];
-  if (!/^V[0-9]+(\.[0-9]+){1,4}$/.test(j.versi || '') || !files.length || !files.some((x) => x.name === 'appsscript' && x.type === 'JSON')) return toast('rilis.json tidak lengkap (versi atau appsscript.json tidak ada).', true);
-  if (DEMO) return toast('Mode demo: unggahan tidak disimpan.');
-  tb.disabled = true;
+  if (!UNGGAH.files || UNGGAH.status === 'jalan') return;
+  const u = Object.assign(UNGGAH, { status: 'jalan', i: 0, pesan: '', catatan: f.elements.catatan.value });
+  gambarRilis();
   try {
-    const id = await rpc('admin_rilis_mulai', { p_produk: j.produk || 'kgk-basic', p_versi: j.versi, p_catatan: f.elements.catatan.value });
-    for (let i = 0; i < files.length; i++) {
-      pr.textContent = `Mengunggah ${i + 1} dari ${files.length}: ${files[i].name}`;
-      await rpc('admin_rilis_berkas', { p_rilis: id, p_nama: files[i].name, p_jenis: files[i].type, p_isi: files[i].source });
-    }
-    pr.textContent = `${files.length} berkas ${j.versi} terunggah. Tekan Aktifkan kalau sudah siap dipakai pembeli.`;
-    RILIS.jumlah = { ...(RILIS.jumlah || {}), [id]: files.length };
-    RILIS_TAB = 'daftar';
+    const id = DEMO ? 99 : await rpc('admin_rilis_mulai', { p_produk: u.produk, p_versi: u.versi, p_catatan: u.catatan });
+    const antre = u.files.slice();
+    const kirim = async (x) => {
+      if (DEMO) return new Promise((ok) => setTimeout(ok, 30));
+      for (let coba = 1; ; coba++) {
+        try { return await rpc('admin_rilis_berkas', { p_rilis: id, p_nama: x.name, p_jenis: x.type, p_isi: x.source }); }
+        catch (er) { if (coba === 3 || !antre) throw new Error(`${x.name}: ${er.message}`); await new Promise((ok) => setTimeout(ok, 800 * coba)); }
+      }
+    };
+    let berhenti = false;
+    const pekerja = async () => { while (antre.length && !berhenti) { const x = antre.shift(); try { await kirim(x); } catch (er) { berhenti = true; throw er; } u.i++; gambarUnggah(); } };
+    await Promise.all([1, 2, 3, 4].map(pekerja));
+    Object.assign(u, { status: 'selesai', id, files: null });
+    if (RILIS) RILIS.jumlah = { ...(RILIS.jumlah || {}), [id]: u.n };
+    if (DEMO) RILIS.daftar = [{ id, produk: u.produk, versi: u.versi, catatan: u.catatan, aktif: false, dibuat_pada: new Date().toISOString(), berkas: u.n, ukuran_kb: u.kb, sasaran: 'SEMUA', klinik: [], otomatis: false }, ...RILIS.daftar.filter((r) => r.id !== id)];
     await muatRilis();
-    toast('Rilis ' + j.versi + ' terunggah.');
-  } catch (er) { pr.textContent = ''; toast('Gagal unggah: ' + er.message, true); } finally { tb.disabled = false; }
+  } catch (er) { Object.assign(u, { status: 'gagal', pesan: er.message }); gambarRilis(); }
 });
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-tab-rilis]'); if (!t) return;
-  RILIS_TAB = t.dataset.tabRilis;
+  RILIS_TAB = t.dataset.tabRilis; if (t.getAttribute('role') !== 'tab') window.scrollTo(0, 0);
   document.querySelectorAll('[data-tab-rilis]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tabRilis === RILIS_TAB)));
   document.querySelectorAll('[data-panel-rilis]').forEach((x) => (x.hidden = x.dataset.panelRilis !== RILIS_TAB));
 });
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-rilis-aktif]'); if (!b) return;
   const id = Number(b.dataset.rilisAktif), nyala = b.dataset.nilai === '1';
-  const v = ((RILIS.daftar || []).find((r) => r.id === id) || {}).versi || '';
-  if (!(await tanya(nyala ? { judul: 'Aktifkan rilis ' + v + '?', teks: 'Pemasangan baru dan tombol Perbarui aplikasi di klinik akan memakai versi ini.', ya: 'Aktifkan', ikon: 'centang' } : { judul: 'Matikan rilis ' + v + '?', teks: 'Klinik tidak akan ditawari versi ini lagi. Aplikasi yang sudah terpasang tetap berjalan.', ya: 'Matikan', bahaya: true }))) return;
-  if (DEMO) return toast('Mode demo: aksi tidak disimpan.');
-  try { const jml = (RILIS.jumlah || {})[id]; RILIS.daftar = await rpc('admin_rilis_aktif', { p_rilis: id, p_aktif: nyala, p_jumlah: jml == null ? null : jml }); gambarRilis(); toast(nyala ? 'Rilis aktif.' : 'Rilis dimatikan.'); } catch (er) { toast(er.message, true); }
+  const r = ((RILIS && RILIS.daftar) || []).find((x) => x.id === id) || {}, v = r.versi || UNGGAH.versi || '';
+  // Hanya satu rilis "Semua klinik" yang aktif per produk: yang lain ikut dimatikan setelah yang dipilih menyala.
+  const lain = nyala && r.sasaran !== 'PILIH' ? (RILIS.daftar || []).filter((x) => x.id !== id && x.aktif && x.sasaran !== 'PILIH' && (x.produk || 'kgk-basic') === (r.produk || 'kgk-basic')) : [];
+  const mundur = lain.some((x) => bandingVersi(x.versi, v) > 0);
+  if (!(await tanya(nyala ? { judul: (mundur ? 'Pakai lagi ' : 'Aktifkan ') + v + '?', teks: (r.sasaran === 'PILIH' ? 'Hanya klinik terpilih yang ditawari versi ini.' : 'Pemasangan baru dan tombol Perbarui di semua klinik akan memakai versi ini.') + (lain.length ? ` ${lain.map((x) => x.versi).join(', ')} otomatis dimatikan.` : '') + (mundur ? ' Klinik yang sudah memakai versi lebih baru tidak ditawari turun versi.' : ''), ya: mundur ? 'Pakai lagi' : 'Aktifkan', ikon: 'centang' } : { judul: 'Matikan rilis ' + v + '?', teks: 'Klinik tidak akan ditawari versi ini lagi. Aplikasi yang sudah terpasang tetap berjalan.', ya: 'Matikan', bahaya: true }))) return;
+  if (DEMO) { r.aktif = nyala; lain.forEach((x) => (x.aktif = false)); UNGGAH = { status: 'kosong' }; gambarRilis(); return toast('Mode demo: aksi tidak disimpan.'); }
+  b.disabled = true;
+  try {
+    const jml = (RILIS.jumlah || {})[id];
+    RILIS.daftar = await rpc('admin_rilis_aktif', { p_rilis: id, p_aktif: nyala, p_jumlah: jml == null ? null : jml });
+    if (nyala && UNGGAH.id === id) UNGGAH = { status: 'kosong' };
+    for (const x of lain) RILIS.daftar = await rpc('admin_rilis_aktif', { p_rilis: x.id, p_aktif: false, p_jumlah: null });
+    toast(nyala ? v + ' sekarang aktif.' : v + ' dimatikan.');
+  } catch (er) { toast(galatRilis(er)[0] + (galatRilis(er)[1] ? ': ' + galatRilis(er)[1] : ''), true); }
+  gambarRilis();
 });
 // ---------------------------------------------------------------- produk (banyak aplikasi)
 const IKON_PRODUK = { gigi: 'Gigi', stetoskop: 'Stetoskop', bayi: 'Ibu & bayi', medis: 'Palang medis', otak: 'Psikologi', mata: 'Mata', jantung: 'Jantung', obat: 'Apotek & obat', lab: 'Laboratorium', gizi: 'Gizi', tulang: 'Fisioterapi', sikat: 'Terapis gigi', aplikasi: 'Aplikasi' };
